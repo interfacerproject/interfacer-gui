@@ -41,7 +41,16 @@ jobs:
         with:
           node-version: 24
       - name: Enable Corepack
-        run: corepack enable
+        run: |
+          corepack enable
+          # Fetch the pinned pnpm (package.json packageManager) with a bounded
+          # wait: a stalled registry download otherwise hangs for minutes.
+          for attempt in 1 2 3; do
+            timeout 90 corepack install && break
+            [ "$attempt" = 3 ] && exit 1
+            echo "pnpm download stalled, retrying ($attempt)"; sleep 5
+          done
+          pnpm --version
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
       - name: Test signup boundary (local mocks only)
