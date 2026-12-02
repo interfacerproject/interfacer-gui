@@ -155,7 +155,9 @@ export default function ProfileShop({ personId, isOwner }: { personId: string; i
                           {amount != null ? eur(amount) : "—"}
                         </strong>
                         <span className="text-[13px] text-ifr-text-secondary">
-                          {(variant?.inventory_quantity ?? 0) > 0 ? t("Available") : t("Sold")}
+                          {(variant?.inventory_quantity ?? 0) > 0
+                            ? t("{{count}} available", { count: variant?.inventory_quantity ?? 0 })
+                            : t("Sold out")}
                         </span>
                       </div>
                     </div>

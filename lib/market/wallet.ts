@@ -76,6 +76,7 @@ export const SELLER_OPS = [
   "commerce.listing.live.create",
   "commerce.listing.publish",
   "commerce.listing.checkout.setup",
+  "commerce.listing.stock",
   "commerce.order.deliver",
   "commerce.order.produce",
   // Payments and after-sale: the seller's Stripe onboarding, and the steps a

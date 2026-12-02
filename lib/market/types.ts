@@ -270,6 +270,7 @@ export interface JourneyState {
   paid?: boolean; // the order is placed and its payment step done
   captured?: boolean; // charged (Stripe products: only at delivery)
   receipt?: Receipt;
+  quantity?: number; // stock: the units in the cart's single line
 }
 
 export type Result<T> = { ok: true; data: T } | { ok: false; reason: string };
@@ -380,6 +381,14 @@ export interface CatalogEntry {
   created_at?: string;
 }
 
+// Units of a stock listing (medusa: the listing's inventory level). Reserved
+// units are paid for and not yet handed over; delivered units leave the stock.
+export interface ListingStock {
+  stocked: number;
+  reserved: number;
+  available: number;
+}
+
 export interface ListingBinding {
   id: string;
   catalog_resource_id: string;
@@ -388,6 +397,16 @@ export interface ListingBinding {
   medusa_product_id: string;
   medusa_variant_id: string;
   policy_version: string;
+  // null until the listing's checkout is set up; absent on older servers.
+  stock?: ListingStock | null;
+}
+
+// medusa POST market/listings/:id/stock: the stock after the change, and for a
+// live listing the most that can be on sale (Zenflows on-hand less reserved).
+export interface StockChange extends ListingStock {
+  listing_id: string;
+  changed: boolean;
+  max_available?: number;
 }
 
 export interface SellerOrder {

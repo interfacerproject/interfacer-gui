@@ -16,6 +16,7 @@ const MARKET_RESOURCES = `query MarketResources($ids: [ID!], $first: Int) {
       images { hash name mimeType bin }
       primaryAccountable { id name }
       currentLocation { name }
+      onhandQuantity { hasNumericalValue }
     } }
   }
 }`;
@@ -27,6 +28,7 @@ export interface MarketResource {
   owner?: { id: string; name: string } | null;
   location?: string | null;
   image?: string | null;
+  onhand?: number; // Zenflows on-hand quantity
 }
 
 export function useMarketResources(ids: string[]): { resources: Record<string, MarketResource>; loading: boolean } {
@@ -46,6 +48,7 @@ export function useMarketResources(ids: string[]): { resources: Record<string, M
         owner: node.primaryAccountable ?? null,
         location: node.currentLocation?.name ?? null,
         image: findProjectImages(node)[0] ?? null,
+        ...(node.onhandQuantity ? { onhand: Number(node.onhandQuantity.hasNumericalValue) } : {}),
       };
     }
     return out;

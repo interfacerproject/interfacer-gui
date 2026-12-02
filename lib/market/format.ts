@@ -163,14 +163,44 @@ export function sellerEarned(orders: SellerOrder[]): number {
   return orders.filter(o => o.captured).reduce((sum, o) => sum + (o.total_eur ?? 0) - (o.refunded_eur ?? 0), 0);
 }
 
-// A listing sells one unit: it is on sale until an order takes it, and again
-// if that order is cancelled.
+// A listing is on sale while it has units available. Older servers send no
+// stock: there a listing sold one unit, on sale until an order took it (and
+// again if that order was cancelled).
 export function listingsOnSale(
   dash: Pick<SellerDashboard, "listings" | "orders"> | null | undefined
 ): ListingBinding[] {
   if (!dash) return [];
   const taken = new Set(dash.orders.filter(o => o.kind === "stock" && o.status !== "canceled").map(o => o.listing_id));
-  return dash.listings.filter(l => !taken.has(l.id));
+  return dash.listings.filter(l => (l.stock !== undefined ? (l.stock?.available ?? 0) > 0 : !taken.has(l.id)));
+}
+
+// The seller's view of one listing: on sale now, paid and waiting to be handed
+// over, and handed over (delivered orders, which have left the stock).
+export function listingUnits(
+  listing: ListingBinding,
+  orders: SellerOrder[]
+): { available: number; reserved: number; sold: number } {
+  const mine = orders.filter(o => o.kind === "stock" && o.listing_id === listing.id && o.status !== "canceled");
+  const units = (o: SellerOrder) => o.quantity ?? 1;
+  const sold = mine.filter(o => !!o.receipt).reduce((sum, o) => sum + units(o), 0);
+  if (listing.stock) return { available: listing.stock.available, reserved: listing.stock.reserved, sold };
+  const reserved = mine.filter(o => !o.receipt).reduce((sum, o) => sum + units(o), 0);
+  return { available: listing.stock === null || mine.length ? 0 : 1, reserved, sold };
+}
+
+// A count of units typed or stepped by a person: a whole number from min to
+// max, or null when it is not one (so the form can say what to fix).
+export function unitCount(value: string | number, min = 0, max = Infinity): number | null {
+  const n = typeof value === "number" ? value : num(value.trim());
+  if (!Number.isInteger(n) || n < min || n > max) return null;
+  return n;
+}
+
+// The units a seller can still put on sale: what they hold in Interfacer less
+// what buyers have paid for and not received yet. Unknown on-hand: no bound.
+export function maxOnSale(onhand: number | undefined, reserved: number): number | undefined {
+  if (onhand === undefined || !Number.isFinite(onhand)) return undefined;
+  return Math.max(0, Math.floor(onhand) - reserved);
 }
 
 // Paid from the buyer's side: charged, or (Stripe products) a card authorised

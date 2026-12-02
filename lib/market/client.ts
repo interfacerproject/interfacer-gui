@@ -34,8 +34,15 @@ import {
   SellerDashboard,
   ServiceData,
   ShippingAddress,
+  StockChange,
   StoreProduct,
 } from "./types";
+
+// What the checkout reads of a Medusa cart.
+type CartView = {
+  completed_at?: string | null;
+  items?: { id: string; variant_id?: string | null; quantity: number | string }[];
+};
 
 import type { BuyerWallet, PreparedOperation } from "./wallet";
 
@@ -360,6 +367,17 @@ export function createMarketClient(opts: MarketClientOptions = {}) {
     return bound.cart.id;
   }
 
+  // A product's cart holds ONE line of the units being bought: added once, and
+  // set again if the buyer changed the quantity before paying. Medusa refuses
+  // more than are available.
+  async function stockLine(cartId: string, cart: CartView, variantId: string, quantity = 1) {
+    if (!Number.isInteger(quantity) || quantity < 1) throw new MarketError("invalid_quantity", 400);
+    const line = cart.items?.find(i => i.variant_id === variantId);
+    if (!line) await api(url(`store/carts/${cartId}/line-items`), { variant_id: variantId, quantity });
+    else if (Number(line.quantity) !== quantity)
+      await api(url(`store/carts/${cartId}/line-items/${line.id}`), { quantity });
+  }
+
   // Stripe, step 1 of the checkout: the cart (and the build's accepted quote)
   // and the payment session the server opens on the seller's account, with
   // Interfacer's commission. Stripe.js needs that account to show the form.
@@ -371,9 +389,7 @@ export function createMarketClient(opts: MarketClientOptions = {}) {
   ): Promise<Result<JourneyState & { amountCents: number }>> {
     try {
       if (!state.cartId) state.cartId = await newCart(address);
-      const { cart } = await api<{ cart: { completed_at?: string | null; items?: unknown[] } }>(
-        url(`store/carts/${state.cartId}`)
-      );
+      const { cart } = await api<{ cart: CartView }>(url(`store/carts/${state.cartId}`));
       if (cart.completed_at) throw new MarketError("cart_already_completed", 409);
       if (kind === "build") {
         await signed(
@@ -381,8 +397,8 @@ export function createMarketClient(opts: MarketClientOptions = {}) {
           { cartId: state.cartId, quoteId: target },
           { action: "build", cartId: state.cartId, quoteId: target }
         );
-      } else if (!cart.items?.length) {
-        await api(url(`store/carts/${state.cartId}/line-items`), { variant_id: target, quantity: 1 });
+      } else {
+        await stockLine(state.cartId, cart, target, state.quantity);
       }
       const session = await api<MarketPaymentSession>(url("market/store/payment"), { cartId: state.cartId });
       state.clientSecret = session.client_secret;
@@ -405,9 +421,7 @@ export function createMarketClient(opts: MarketClientOptions = {}) {
     try {
       if (!state.cartId) state.cartId = await newCart(address);
       if (!state.orderId) {
-        const { cart } = await api<{ cart: { completed_at?: string | null; items?: unknown[] } }>(
-          url(`store/carts/${state.cartId}`)
-        );
+        const { cart } = await api<{ cart: CartView }>(url(`store/carts/${state.cartId}`));
         if (!cart.completed_at) {
           const provider = scene?.payments?.provider_id ?? SYSTEM_PROVIDER;
           // Stripe: preparePayment() already filled the cart.
@@ -417,8 +431,8 @@ export function createMarketClient(opts: MarketClientOptions = {}) {
               { cartId: state.cartId, quoteId: target },
               { action: "build", cartId: state.cartId, quoteId: target }
             );
-          } else if (provider === SYSTEM_PROVIDER && !cart.items?.length) {
-            await api(url(`store/carts/${state.cartId}/line-items`), { variant_id: target, quantity: 1 });
+          } else if (provider === SYSTEM_PROVIDER && kind === "stock") {
+            await stockLine(state.cartId, cart, target, state.quantity);
           }
           if (provider === SYSTEM_PROVIDER) {
             const { payment_collection } = await api<{ payment_collection: { id: string } }>(
@@ -530,9 +544,15 @@ export function createMarketClient(opts: MarketClientOptions = {}) {
     }
   }
 
-  // List one unit of the person's own Zenflows product: create the live listing,
-  // publish its EUR price and allocate its single unit (all owner-signed).
-  async function listProduct(resourceId: string, priceEUR: number): Promise<Result<{ listing_id: string }>> {
+  // Put units of the person's own Zenflows product on sale: create the live
+  // listing, publish its EUR price, set up its checkout and set how many units
+  // are available (all owner-signed). Listing a resource again (sold out, or
+  // a new price) reuses its listing.
+  async function listProduct(
+    resourceId: string,
+    priceEUR: number,
+    units = 1
+  ): Promise<Result<{ listing_id: string; stock: StockChange }>> {
     try {
       const body = { resource_id: resourceId };
       const created = await ownerSigned<{ binding: { id: string } }>(
@@ -554,7 +574,29 @@ export function createMarketClient(opts: MarketClientOptions = {}) {
         { listing_id: id },
         {}
       );
-      return ok({ listing_id: id });
+      const stock = await stockRequest(id, units);
+      return ok({ listing_id: id, stock });
+    } catch (e) {
+      return fail(e);
+    }
+  }
+
+  function stockRequest(listingId: string, available: number) {
+    if (!Number.isInteger(available) || available < 0) throw new MarketError("invalid_quantity", 400);
+    return ownerSigned<StockChange>(
+      url(`market/listings/${listingId}/stock`),
+      "commerce.listing.stock",
+      { listing_id: listingId, available },
+      { available }
+    );
+  }
+
+  // How many units of the person's listing are on sale NOW: restocking and
+  // withdrawing unsold units both set this number (a retry sets it again, it
+  // never adds twice). Units buyers paid for are never touched.
+  async function setStock(listingId: string, available: number): Promise<Result<StockChange>> {
+    try {
+      return ok(await stockRequest(listingId, available));
     } catch (e) {
       return fail(e);
     }
@@ -563,14 +605,14 @@ export function createMarketClient(opts: MarketClientOptions = {}) {
   // Enforced authz: sign each pending Zenflows write of my own sale. Medusa
   // hands over the exact body; it is checked (my mutation shapes, me as
   // provider, the order's buyer as receiver) before the wallet signs it.
-  async function signSync(orderId: string, syncId: string, buyer: string): Promise<Result<Receipt>> {
+  async function signSync(orderId: string, syncId: string, buyer: string, quantity?: number): Promise<Result<Receipt>> {
     try {
       if (!opts.wallet || !opts.zenflowsSigner) throw new MarketError("login_required", 401);
       const path = url(`market/store/zenflows-sync/${encodeURIComponent(syncId)}`);
       for (let i = 0; i < 4; i++) {
         const next = await api<{ step?: RelayStep; body?: string }>(path + "/next");
         if (!next.step || !next.body) break;
-        checkRelayBody(next.step, next.body, opts.wallet.personId, buyer);
+        checkRelayBody(next.step, next.body, opts.wallet.personId, buyer, quantity);
         const signature = await opts.zenflowsSigner(next.body);
         await api(path + "/sign", { step: next.step, body: next.body, signature });
       }
@@ -717,6 +759,7 @@ export function createMarketClient(opts: MarketClientOptions = {}) {
     listProduct,
     markSold,
     signSync,
+    setStock,
     payouts,
     onboardPayouts,
     preparePayment,

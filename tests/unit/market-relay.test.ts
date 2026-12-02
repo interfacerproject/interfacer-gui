@@ -59,3 +59,12 @@ test("anything else is refused: other provider, other receiver, other mutation, 
   ] as const)
     assert.throws(() => checkRelayBody(step, b, me, buyer), /relay_body_refused/, b);
 });
+
+test("a sale's transfer is signed only for the units sold, when the order's quantity is known", () => {
+  const units = (n: unknown) => transfer({ resourceQuantity: { hasNumericalValue: n, hasUnit: "u" } });
+  assert.doesNotThrow(() => checkRelayBody("transfer", units(2), me, buyer, 2));
+  assert.throws(() => checkRelayBody("transfer", units(5), me, buyer, 2), /units sold/);
+  assert.throws(() => checkRelayBody("transfer", transfer({}), me, buyer, 1), /units sold/);
+  // Unknown quantity (older callers): shape, provider and receiver checks only.
+  assert.doesNotThrow(() => checkRelayBody("transfer", units(5), me, buyer));
+});
