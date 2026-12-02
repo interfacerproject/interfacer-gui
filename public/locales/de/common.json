@@ -756,5 +756,6 @@
   "Fewer units are available now. Lower the quantity and try again.": "Jetzt sind weniger Einheiten verfügbar. Verringere die Menge und versuche es erneut.",
   "Choose a whole number of units.": "Wähle eine ganze Zahl von Einheiten.",
   "Buy this product once per order.": "Kaufe dieses Produkt nur einmal pro Bestellung.",
-  "Choose a whole number of units, up to what is available.": "Wähle eine ganze Zahl von Einheiten, höchstens so viele wie verfügbar."
+  "Choose a whole number of units, up to what is available.": "Wähle eine ganze Zahl von Einheiten, höchstens so viele wie verfügbar.",
+  "{{count}} available_one": "{{count}} verfügbar"
 }
