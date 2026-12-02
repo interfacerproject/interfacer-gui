@@ -49,12 +49,31 @@ jobs:
       - name: Write local env file
         run: cp .env.example .env.local
       - run: pnpm build
+      - name: Playwright version
+        id: playwright
+        run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+      - name: Cache Playwright browsers
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}-chromium-firefox
       - name: Install Playwright Browsers
-        timeout-minutes: 10
+        timeout-minutes: 15
         run: |
-          sudo sed -i 's/azure\.archive\.ubuntu\.com/archive.ubuntu.com/g' /etc/apt/sources.list /etc/apt/sources.list.d/*.list 2>/dev/null || true
-          sudo apt-get update -qq
-          pnpm exec playwright install --with-deps
+          # Only the browsers playwright.config.js runs (chromium, firefox).
+          pnpm exec playwright install chromium firefox
+          # The runner image already has the system libraries Chrome and Firefox
+          # need. apt (whose mirrors are often slow) runs only if a browser
+          # cannot start without more.
+          launch='const {chromium, firefox} = require("@playwright/test");
+            (async () => { for (const b of [chromium, firefox]) await (await b.launch()).close(); })()
+              .catch(e => { console.error(e.message); process.exit(1); });'
+          if ! node -e "$launch"; then
+            echo 'Acquire::Retries "5";' | sudo tee /etc/apt/apt.conf.d/80-retries
+            sudo apt-get update -qq
+            pnpm exec playwright install-deps chromium firefox
+            node -e "$launch"
+          fi
       - name: Run Playwright tests
         run: pnpm exec playwright test
       - uses: actions/upload-artifact@v4.6.0
