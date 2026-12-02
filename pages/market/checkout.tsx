@@ -28,7 +28,8 @@ import type {
 } from "lib/market/types";
 import type { PaymentConfirmation } from "lib/market/client";
 import { mountPayment, resumeConfirmation, type MountedPayment } from "lib/market/stripe";
-import { eur, eurCents, processLabel } from "lib/market/format";
+import { eur, eurCents, processLabel, unitCount } from "lib/market/format";
+import UnitStepper from "components/market/UnitStepper";
 import { newOrderNotice, sendMarketNotice } from "lib/market/notify";
 import { Avatar, Drawing, MarketNotice, Panel, TypeChip, heading, primaryButton } from "components/market/ui";
 
@@ -57,13 +58,22 @@ const EMPTY: ShippingAddress = {
 
 const COUNTRIES = ["at", "be", "de", "dk", "es", "fi", "fr", "gr", "ie", "it", "nl", "pl", "pt", "se"];
 
+// Medusa refuses a line or an order with more units than are available in its
+// own words (it mentions the inventory): one reason for the buyer.
+function reasonKey(reason: string): string {
+  return /inventory/i.test(reason) ? "not_enough_stock" : reason;
+}
+
 // Medusa/Interfacer refusals the buyer can act on, in words.
 const REASONS: Record<string, string> = {
+  not_enough_stock: "Fewer units are available now. Lower the quantity and try again.",
   self_purchase_forbidden: "You can't buy your own listing.",
   login_required: "Sign in to buy.",
   market_upstream_unreachable: "The marketplace is offline right now. Try again in a moment.",
   build_quote_not_found: "This offer changed. Go back and pick the maker again.",
-  interfacer_single_unit_required: "This unit is no longer available.",
+  interfacer_whole_units_required: "Choose a whole number of units.",
+  interfacer_single_line_per_listing_required: "Buy this product once per order.",
+  invalid_quantity: "Choose a whole number of units, up to what is available.",
   seller_payouts_not_ready:
     "The seller can't receive payments yet, so this can't be bought right now. Nothing was charged.",
   seller_terms_outdated:
@@ -84,7 +94,12 @@ const Checkout: NextPageWithLayout = () => {
   const { user } = useAuth();
   const { sendMessage } = useInBoxContext();
   const client = useMarketClient();
-  const { kind, product, resource, design, quote } = router.query as Record<string, string | undefined>;
+  const { kind, product, resource, design, quote, quantity } = router.query as Record<string, string | undefined>;
+  // Units of a product to buy (?quantity=, from the product page); 1 if absent.
+  const [units, setUnits] = useState("1");
+  useEffect(() => {
+    if (router.isReady && quantity) setUnits(quantity);
+  }, [router.isReady, quantity]);
   const [item, setItem] = useState<Item | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [address, setAddress] = useState<ShippingAddress>(EMPTY);
@@ -147,9 +162,14 @@ const Checkout: NextPageWithLayout = () => {
   const image = resourceIds[0] ? resources[resourceIds[0]]?.image : null;
   const sellerName = item?.kind === "stock" ? resources[item.resourceId]?.owner?.name : item?.match.service.name;
 
+  const unitPrice = item?.kind === "stock" ? item.product.variants?.[0]?.calculated_price?.calculated_amount ?? 0 : 0;
+  const inStock =
+    item?.kind === "stock" ? Math.max(0, Math.floor(item.product.variants?.[0]?.inventory_quantity ?? 0)) : 0;
+  const count = item?.kind === "stock" ? unitCount(units, 1, Math.max(inStock, 1)) : 1;
+  // Cents, so 3 × 19.95 is 59.85 and not 59.849999…
   const total = item
     ? item.kind === "stock"
-      ? item.product.variants?.[0]?.calculated_price?.calculated_amount ?? 0
+      ? Math.round(unitPrice * 100 * (count ?? 1)) / 100
       : item.match.quote.total_price_cents / 100
     : 0;
   const own =
@@ -199,6 +219,13 @@ const Checkout: NextPageWithLayout = () => {
       return setError(connected.reason);
     }
     const state = loadJourney();
+    if (item.kind === "stock") {
+      if (count === null) {
+        setBusy(false);
+        return setError("invalid_quantity");
+      }
+      state.quantity = count;
+    }
     const res = await client.preparePayment(item.kind, target, state, cleanAddress());
     saveJourney(res.ok ? res.data : state);
     setBusy(false);
@@ -272,6 +299,15 @@ const Checkout: NextPageWithLayout = () => {
       return setError(connected.reason);
     }
     const state = loadJourney();
+    // Stripe: the units are fixed with the payment (preparePayment); the manual
+    // provider fills the cart here.
+    if (item.kind === "stock" && !state.orderId && !state.clientSecret) {
+      if (count === null) {
+        setBusy(false);
+        return setError("invalid_quantity");
+      }
+      state.quantity = count;
+    }
     const wasPaid = !!state.paid; // purchase() mutates state
     let pay: PaymentConfirmation | undefined;
     if (stripe) {
@@ -482,7 +518,7 @@ const Checkout: NextPageWithLayout = () => {
 
               {error ? (
                 <MarketNotice tone="error" title={t("The order was not placed")} testid="market-checkout-error">
-                  {t(REASONS[error] ?? "Something went wrong ({{reason}}). Your card was not charged.", {
+                  {t(REASONS[reasonKey(error)] ?? "Something went wrong ({{reason}}). Your card was not charged.", {
                     reason: error,
                   })}
                 </MarketNotice>
@@ -492,7 +528,7 @@ const Checkout: NextPageWithLayout = () => {
                 <button
                   type="submit"
                   className={primaryButton + " h-[54px] text-[17px]"}
-                  disabled={busy || !user || own || (stripe && !!session && !payment)}
+                  disabled={busy || !user || own || count === null || (stripe && !!session && !payment)}
                   data-testid="market-place-order"
                 >
                   {busy
@@ -565,7 +601,27 @@ const Checkout: NextPageWithLayout = () => {
                           </dd>
                         </div>
                       </>
-                    ) : null}
+                    ) : (
+                      <>
+                        {inStock > 1 ? (
+                          <UnitStepper
+                            label={t("Quantity")}
+                            value={units}
+                            onChange={setUnits}
+                            min={1}
+                            max={inStock}
+                            disabled={busy || !!session}
+                            testid="market-checkout-units"
+                          />
+                        ) : null}
+                        <div className="flex justify-between gap-3">
+                          <dt className="text-ifr-text-secondary" data-testid="market-checkout-line">
+                            {t("{{count}} × {{price}}", { count: count ?? 1, price: eur(unitPrice) })}
+                          </dt>
+                          <dd className="m-0">{eur(total)}</dd>
+                        </div>
+                      </>
+                    )}
                     <div className="flex justify-between gap-3 pt-2 border-t border-[#e3e4e6]">
                       <dt className="font-semibold text-[16px]">{t("Total")}</dt>
                       <dd className="m-0 text-[22px]" style={heading}>

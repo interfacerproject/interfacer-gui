@@ -60,6 +60,7 @@ test("market wallet signs seller/owner operations only as itself; unknown operat
     "catalog.service.register",
     "commerce.listing.live.create",
     "commerce.listing.publish",
+    "commerce.listing.stock",
   ]) {
     const auth = JSON.parse(Buffer.from(await wallet.sign({ person, op, params: {} }), "base64url").toString("utf8"));
     assert.equal(auth.envelope.op, op);

@@ -6,7 +6,7 @@
 // - Service: describe the machines (capabilities, default prices, place), then
 //   tick the registered designs it can build, each with setup fee, per-piece
 //   price and lead time (a signed build listing; Medusa rechecks the fit).
-// - Product: put one unit on sale at a price.
+// - Product: put units on sale at a price per unit; restock or withdraw later.
 // - Design: publish what it takes to build it, so makers can offer it.
 // Every action is signed with the person's wallet; Medusa re-reads the resource
 // and checks they own it.
@@ -32,7 +32,19 @@ import type {
   SellerDashboard,
   ServiceData,
 } from "lib/market/types";
-import { dims, eur, fitChecks, processLabel, tolerance, badNumbers, num } from "lib/market/format";
+import {
+  dims,
+  eur,
+  fitChecks,
+  processLabel,
+  tolerance,
+  badNumbers,
+  num,
+  listingUnits,
+  unitCount,
+} from "lib/market/format";
+import StockEditor, { stockRefusal } from "components/market/StockEditor";
+import UnitStepper, { MAX_UNITS } from "components/market/UnitStepper";
 import {
   FitChips,
   MarketHero,
@@ -338,17 +350,26 @@ function ProductCard({
 }) {
   const { t } = useTranslation("common");
   const [price, setPrice] = useState("");
+  const onhand = Number(resource.onhandQuantity?.hasNumericalValue ?? 0);
+  const most = Math.min(MAX_UNITS, Math.max(0, Math.floor(onhand)));
+  const [units, setUnits] = useState("1");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
-  const listed = dash.listings.some(l => l.catalog_resource_id === resource.id);
+  const listing = dash.listings.find(l => l.catalog_resource_id === resource.id);
+  // Older servers have no stock: a listed product is simply on sale. A listing
+  // whose checkout setup did not finish (stock null) is listed again.
+  const managed = !!listing?.stock;
+  const legacy = !!listing && listing.stock === undefined;
+  const count = unitCount(units, 1, most);
   const submit = async () => {
     if (badNumbers({ [t("Price (one unit)")]: price }).length || !(num(price) > 0))
       return setMessage(t("Check these numbers: {{fields}}", { fields: t("Price (one unit)") }));
+    if (count === null) return setMessage(t("Enter a whole number from 1 to {{count}}.", { count: most }));
     setBusy(true);
     setMessage(null);
-    const res = await market.listProduct(resource.id, num(price));
+    const res = await market.listProduct(resource.id, num(price), count);
     setBusy(false);
-    setMessage(res.ok ? t("Listed for sale.") : t("Refused: {{reason}}", { reason: res.reason }));
+    setMessage(res.ok ? t("{{count}} on sale.", { count: res.data.stock.available }) : stockRefusal(res.reason, t));
     if (res.ok) onDone();
   };
   return (
@@ -360,14 +381,31 @@ function ProductCard({
               {resource.name}
             </a>
           </Link>
-          <span className="text-[13px] text-ifr-text-secondary">
-            {t("On hand: {{count}}", { count: Number(resource.onhandQuantity?.hasNumericalValue ?? 0) })}
-          </span>
+          <span className="text-[13px] text-ifr-text-secondary">{t("On hand: {{count}}", { count: onhand })}</span>
         </div>
-        {listed ? (
+        {legacy ? (
           <StatusChip tone="green" testid="market-offer-listed">
             {t("On sale")}
           </StatusChip>
+        ) : managed && listing ? (
+          <>
+            <StatusChip tone={listing.stock!.available > 0 ? "green" : "grey"} testid="market-offer-listed">
+              {listing.stock!.available > 0 ? t("On sale") : t("Sold out")}
+            </StatusChip>
+            <div className="basis-full">
+              <StockEditor
+                market={market}
+                listing={listing}
+                units={listingUnits(listing, dash.orders)}
+                onhand={onhand}
+                onDone={onDone}
+              />
+            </div>
+          </>
+        ) : most < 1 ? (
+          <span className="text-[13px] text-ifr-text-secondary" data-testid="market-offer-none-on-hand">
+            {t("Nothing on hand to sell.")}
+          </span>
         ) : (
           <>
             <Field
@@ -378,14 +416,27 @@ function ProductCard({
               width={170}
               testid="market-offer-field-price"
             />
+            <UnitStepper
+              label={t("Units for sale")}
+              value={units}
+              onChange={setUnits}
+              min={1}
+              max={most}
+              disabled={busy}
+              testid="market-offer-field-units"
+            />
             <button
               type="button"
               className={primaryButton + " h-10"}
-              disabled={busy || !price}
+              disabled={busy || !price || count === null}
               onClick={submit}
               data-testid="market-offer-submit"
             >
-              {busy ? t("Signing…") : t("Put one unit on sale")}
+              {busy
+                ? t("Signing…")
+                : count === 1
+                ? t("Put one unit on sale")
+                : t("Put {{count}} units on sale", { count: count ?? 0 })}
             </button>
           </>
         )}
@@ -911,7 +962,7 @@ const StartSelling: NextPageWithLayout = () => {
       {kind === "service"
         ? t("A service is your workshop or fab lab: its machines decide which designs you can build.")
         : kind === "product"
-        ? t("Products you own can be put on sale one unit at a time.")
+        ? t("Put the products you own on sale, as many units as you hold.")
         : t("Publish a design's build requirements so makers can offer to build it.")}
     </MarketNotice>
   );

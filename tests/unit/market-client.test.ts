@@ -214,28 +214,59 @@ test("live seller milestone: wallet signs its own deliver; another person's op i
   assert.equal(signedOps.filter(o => o.op === "commerce.order.deliver").length, 1);
 });
 
-test("listProduct owner-signs create, publish and stock allocation for the person's own resource", async () => {
+const STOCK_3 = { listing_id: "iflb_1", changed: true, stocked: 3, reserved: 0, available: 3, max_available: 5 };
+
+test("listProduct owner-signs create, publish, checkout setup and the units on sale for the person's own resource", async () => {
   const { wallet, signedOps } = liveWallet();
   const { fetchImpl, calls } = scriptedFetch(
     liveRoutes({
       "POST /api/market/market/listings/live": { status: 201, body: { binding: { id: "iflb_1" } } },
       "POST /api/market/market/listings/iflb_1/publish": { body: {} },
       "POST /api/market/market/listings/iflb_1/checkout": { body: {} },
+      "POST /api/market/market/listings/iflb_1/stock": { body: STOCK_3 },
     })
   );
   const client = createMarketClient({ fetchImpl, wallet });
   await client.connect();
-  const out = await client.listProduct("06GRESOURCE00000000000000A", 24.5);
-  assert.equal(out.ok, true);
+  const out = await client.listProduct("06GRESOURCE00000000000000A", 24.5, 3);
+  assert.deepEqual(out, { ok: true, data: { listing_id: "iflb_1", stock: STOCK_3 } });
   assert.deepEqual(
     signedOps.filter(o => o.op !== "commerce.session.create").map(o => [o.op, o.params]),
     [
       ["commerce.listing.live.create", { resource_id: "06GRESOURCE00000000000000A" }],
       ["commerce.listing.publish", { listing_id: "iflb_1", priceEUR: 24.5 }],
       ["commerce.listing.checkout.setup", { listing_id: "iflb_1" }],
+      ["commerce.listing.stock", { listing_id: "iflb_1", available: 3 }],
     ]
   );
   assert.deepEqual(calls.find(c => c.url.endsWith("/publish"))!.body, { priceEUR: 24.5 });
+  assert.deepEqual(calls.find(c => c.url.endsWith("/stock"))!.body, { available: 3 });
+});
+
+test("setStock: the seller signs how many units are on sale now; a refusal says why; no fractions", async () => {
+  const { wallet, signedOps } = liveWallet();
+  const { fetchImpl, calls } = scriptedFetch(
+    liveRoutes({
+      "POST /api/market/market/listings/iflb_1/stock": { body: { ...STOCK_3, available: 0, stocked: 2, reserved: 2 } },
+      "POST /api/market/market/listings/iflb_2/stock": {
+        status: 409,
+        body: { reason: "stock_exceeds_onhand: at most 1 can be on sale" },
+      },
+    })
+  );
+  const client = createMarketClient({ fetchImpl, wallet });
+  await client.connect();
+  const withdrawn = await client.setStock("iflb_1", 0);
+  assert.equal(withdrawn.ok && withdrawn.data.available, 0);
+  assert.deepEqual(
+    signedOps.filter(o => o.op === "commerce.listing.stock").map(o => o.params),
+    [{ listing_id: "iflb_1", available: 0 }]
+  );
+  const refused = await client.setStock("iflb_2", 4);
+  assert.deepEqual(refused, { ok: false, reason: "stock_exceeds_onhand: at most 1 can be on sale" });
+  const before = calls.length;
+  assert.deepEqual(await client.setStock("iflb_1", 1.5), { ok: false, reason: "invalid_quantity" });
+  assert.equal(calls.length, before);
 });
 
 test("an upstream refusal surfaces as ok:false with the reason", async () => {
@@ -459,6 +490,38 @@ function stripeRoutes(extra: Record<string, { status?: number; body: unknown }> 
 }
 
 const paths = (calls: Array<{ method: string; url: string }>) => calls.map(c => `${c.method} ${c.url.split("?")[0]}`);
+
+test("a product's cart holds one line of the units being bought, set again if the buyer changed them", async () => {
+  const { fetchImpl, calls } = scriptedFetch(
+    stripeRoutes({
+      "GET /api/market/store/carts/cart_1": {
+        body: { cart: { completed_at: null, items: [{ id: "li_1", variant_id: "var_1", quantity: 2 }] } },
+      },
+      "POST /api/market/store/carts/cart_1/line-items/li_1": { body: { cart: { id: "cart_1" } } },
+    })
+  );
+  const client = createMarketClient({ fetchImpl });
+  await client.connect();
+  assert.equal((await client.preparePayment("stock", "var_1", { cartId: "cart_1", quantity: 3 })).ok, true);
+  assert.deepEqual(calls.find(c => c.url.endsWith("/line-items/li_1"))!.body, { quantity: 3 });
+  assert.equal(calls.filter(c => c.url.endsWith("/line-items")).length, 0);
+  // Same quantity: the line is left alone.
+  calls.length = 0;
+  assert.equal((await client.preparePayment("stock", "var_1", { cartId: "cart_1", quantity: 2 })).ok, true);
+  assert.equal(calls.filter(c => c.url.includes("line-items")).length, 0);
+});
+
+test("a new product cart adds the units chosen; zero or a fraction is refused before any cart write", async () => {
+  const { fetchImpl, calls } = scriptedFetch(stripeRoutes());
+  const client = createMarketClient({ fetchImpl });
+  await client.connect();
+  assert.equal((await client.preparePayment("stock", "var_1", { quantity: 2 })).ok, true);
+  assert.deepEqual(calls.find(c => c.url.endsWith("/line-items"))!.body, { variant_id: "var_1", quantity: 2 });
+  calls.length = 0;
+  const bad = await client.preparePayment("stock", "var_1", { cartId: "cart_1", quantity: 0 });
+  assert.deepEqual(bad, { ok: false, reason: "invalid_quantity" });
+  assert.equal(calls.filter(c => c.url.includes("line-items") || c.url.includes("payment")).length, 0);
+});
 
 test("stripe: preparing opens the payment on the seller's account through the marketplace route only", async () => {
   const { fetchImpl, calls } = scriptedFetch(stripeRoutes());

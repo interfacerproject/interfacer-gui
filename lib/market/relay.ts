@@ -23,7 +23,7 @@ export const RELAY_QUERIES = {
 const keys = (o: unknown) => (o && typeof o === "object" && !Array.isArray(o) ? Object.keys(o).sort().join(",") : "");
 
 // Throws `relay_body_refused: <why>` unless `body` is safe for `me` to sign.
-export function checkRelayBody(step: RelayStep, body: string, me: string, buyer: string): void {
+export function checkRelayBody(step: RelayStep, body: string, me: string, buyer: string, quantity?: number): void {
   const refuse = (why: string): never => {
     throw new Error("relay_body_refused: " + why);
   };
@@ -52,4 +52,8 @@ export function checkRelayBody(step: RelayStep, body: string, me: string, buyer:
     refuse("transfer shape");
   if (marked && keys(v.r) !== "note") refuse("transfer destination");
   if (e.action !== "transfer" || e.receiver !== buyer) refuse("transfer must go to the buyer");
+  // A sale hands over exactly the units the buyer paid for, never more of the
+  // seller's stock: the order's quantity, when the caller knows it.
+  if (quantity !== undefined && Number(e.resourceQuantity?.hasNumericalValue) !== quantity)
+    refuse("transfer must move the units sold");
 }

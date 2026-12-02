@@ -8,7 +8,10 @@ import {
   fitChecks,
   initials,
   listingsOnSale,
+  listingUnits,
+  maxOnSale,
   num,
+  unitCount,
   badNumbers,
   sellerEarned,
   orderKind,
@@ -123,6 +126,60 @@ test("products on sale: a listing whose one unit was ordered is not on sale, unl
     ["2", "3"]
   );
   assert.deepEqual(listingsOnSale(null), []);
+});
+
+test("products on sale: with stock, a listing is on sale while it has units available", () => {
+  const l = (id: string, stock: ListingBinding["stock"]) => ({ id, stock } as unknown as ListingBinding);
+  const dash = {
+    listings: [
+      l("1", { stocked: 3, reserved: 1, available: 2 }),
+      l("2", { stocked: 2, reserved: 2, available: 0 }),
+      l("3", null),
+    ],
+    orders: [{ id: "o1", kind: "stock", listing_id: "1", status: "pending" }],
+  } as unknown as SellerDashboard;
+  assert.deepEqual(
+    listingsOnSale(dash).map(x => x.id),
+    ["1"]
+  );
+});
+
+test("listing units: on sale and paid from the stock, handed over from delivered orders", () => {
+  const listing = { id: "L", stock: { stocked: 5, reserved: 2, available: 3 } } as unknown as ListingBinding;
+  const o = (id: string, quantity: number, delivered: boolean, status = "pending") =>
+    ({
+      id,
+      kind: "stock",
+      listing_id: "L",
+      quantity,
+      status,
+      receipt: delivered ? {} : null,
+    } as unknown as SellerOrder);
+  const orders = [
+    o("a", 2, false),
+    o("b", 4, true),
+    o("c", 1, true, "canceled"),
+    { ...o("d", 9, true), listing_id: "X" },
+  ];
+  assert.deepEqual(listingUnits(listing, orders as SellerOrder[]), { available: 3, reserved: 2, sold: 4 });
+  // Older servers: one unit, taken by an order.
+  const legacy = { id: "L" } as unknown as ListingBinding;
+  assert.deepEqual(listingUnits(legacy, []), { available: 1, reserved: 0, sold: 0 });
+  assert.deepEqual(listingUnits(legacy, [o("a", 1, false)]), { available: 0, reserved: 1, sold: 0 });
+});
+
+test("unit counts: whole numbers within bounds; the most on sale is on-hand less what buyers wait for", () => {
+  assert.equal(unitCount("3", 1, 5), 3);
+  assert.equal(unitCount(" 0 ", 0, 5), 0);
+  assert.equal(unitCount("0", 1, 5), null);
+  assert.equal(unitCount("6", 1, 5), null);
+  assert.equal(unitCount("1,5", 0, 5), null);
+  assert.equal(unitCount("", 0, 5), null);
+  assert.equal(unitCount("abc"), null);
+  assert.equal(maxOnSale(5, 2), 3);
+  assert.equal(maxOnSale(2.7, 0), 2);
+  assert.equal(maxOnSale(1, 3), 0);
+  assert.equal(maxOnSale(undefined, 1), undefined);
 });
 
 test("order stage: a card authorised at checkout is paid; a cancelled order says so", () => {

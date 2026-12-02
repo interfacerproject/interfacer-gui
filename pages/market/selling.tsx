@@ -15,7 +15,8 @@ import { useInBoxContext } from "hooks/useInBox";
 import { useMarketClient } from "hooks/useMarketClient";
 import { useMarketResources } from "hooks/useMarketResources";
 import type { BuildListing, SellerDashboard, SellerOrder } from "lib/market/types";
-import { eur, listingsOnSale, sellerEarned } from "lib/market/format";
+import { eur, listingUnits, listingsOnSale, sellerEarned } from "lib/market/format";
+import StockEditor from "components/market/StockEditor";
 import { fulfilledNotice, sendMarketNotice } from "lib/market/notify";
 import { MarketHero, MarketNotice, Panel, StatusChip, TypeChip, heading, mono } from "components/market/ui";
 import { AfterSalePanel } from "components/market/AfterSalePanel";
@@ -112,7 +113,12 @@ const Selling: NextPageWithLayout = () => {
     // Enforced authz: the seller's own signature carries each Interfacer write.
     const pending = res.ok ? res.data.zenflows_sync : undefined;
     if (res.ok && pending?.status === "pending" && pending.last_error?.startsWith("awaiting_seller_signature"))
-      res = await market.signSync(order.id, pending.id, res.data.receiver_id);
+      res = await market.signSync(
+        order.id,
+        pending.id,
+        res.data.receiver_id,
+        order.kind === "stock" ? order.quantity ?? 1 : undefined
+      );
     setBusy(null);
     if (!res.ok) setError(res.reason);
     await refresh();
@@ -232,7 +238,7 @@ const Selling: NextPageWithLayout = () => {
                               </span>
                             </span>
                             <strong className="text-[17px] truncate" style={heading}>
-                              {o.kind === "build" && o.quantity ? `${o.quantity} × ${name}` : name}
+                              {o.quantity && (o.kind === "build" || o.quantity > 1) ? `${o.quantity} × ${name}` : name}
                             </strong>
                             <span className="text-[13px] text-ifr-text-secondary">
                               {[
@@ -397,26 +403,51 @@ const Selling: NextPageWithLayout = () => {
                   )}
                 </Panel>
                 <Panel>
-                  <div className="px-[18px] py-4 border-b border-[#e3e4e6]">
+                  <div className="px-[18px] py-4 flex justify-between items-baseline border-b border-[#e3e4e6]">
                     <h2 className="m-0 text-[17px]" style={heading}>
-                      {t("Products on sale")}
+                      {t("Your products")}
                     </h2>
+                    <Link href="/market/start-selling">
+                      <a className="text-[13px] font-semibold">{t("Add")}</a>
+                    </Link>
                   </div>
-                  {!onSale.length ? (
+                  {!dash?.listings.length ? (
                     <p className="m-0 px-[18px] py-4 text-[14px] text-ifr-text-secondary">
                       {t("Nothing on sale yet.")}
                     </p>
                   ) : (
-                    <ul className="m-0 p-0 list-none">
-                      {onSale.map(l => (
-                        <li key={l.id} className="px-[18px] py-3 [&:not(:last-child)]:border-b border-[#e3e4e6]">
-                          <Link href={`/project/${l.catalog_resource_id}`}>
-                            <a className="text-[14px] font-semibold text-ifr-text-primary">
-                              {resources[l.catalog_resource_id]?.name ?? l.catalog_resource_id}
-                            </a>
-                          </Link>
-                        </li>
-                      ))}
+                    <ul className="m-0 p-0 list-none" data-testid="market-products">
+                      {dash.listings.map(l => {
+                        const units = listingUnits(l, orders);
+                        return (
+                          <li
+                            key={l.id}
+                            className="px-[18px] py-3.5 flex flex-col gap-2.5 [&:not(:last-child)]:border-b border-[#e3e4e6]"
+                          >
+                            <span className="flex justify-between items-center gap-3">
+                              <Link href={`/project/${l.catalog_resource_id}`}>
+                                <a className="text-[14px] font-semibold text-ifr-text-primary truncate">
+                                  {resources[l.catalog_resource_id]?.name ?? l.catalog_resource_id}
+                                </a>
+                              </Link>
+                              <StatusChip tone={units.available > 0 ? "green" : "grey"}>
+                                {units.available > 0
+                                  ? t("{{count}} on sale", { count: units.available })
+                                  : t("Sold out")}
+                              </StatusChip>
+                            </span>
+                            {l.stock ? (
+                              <StockEditor
+                                market={market}
+                                listing={l}
+                                units={units}
+                                onhand={resources[l.catalog_resource_id]?.onhand}
+                                onDone={refresh}
+                              />
+                            ) : null}
+                          </li>
+                        );
+                      })}
                     </ul>
                   )}
                 </Panel>

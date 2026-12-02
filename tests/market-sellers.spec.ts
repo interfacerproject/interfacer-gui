@@ -91,7 +91,13 @@ async function newPerson(request: any, role: string): Promise<Person> {
   };
 }
 
-async function ownResource(request: any, owner: Person, spec: "Design" | "Service" | "Product", name: string) {
+async function ownResource(
+  request: any,
+  owner: Person,
+  spec: "Design" | "Service" | "Product",
+  name: string,
+  quantity = 1
+) {
   const v = (
     await gql(
       request,
@@ -116,7 +122,7 @@ async function ownResource(request: any, owner: Person, spec: "Design" | "Servic
         provider: owner.id,
         receiver: owner.id,
         resourceConformsTo: conformsTo,
-        resourceQuantity: { hasNumericalValue: 1, hasUnit: v.units.unitOne.id },
+        resourceQuantity: { hasNumericalValue: quantity, hasUnit: v.units.unitOne.id },
         hasPointInTime: new Date().toISOString(),
       },
       r: { name },
@@ -235,7 +241,8 @@ test.describe("live marketplace with real sellers", () => {
     observer = buyer;
     const design = await ownResource(request, designer, "Design", `Live lamp shade ${stamp}`);
     const service = await ownResource(request, maker, "Service", `Live Torino FDM ${stamp}`);
-    const product = await ownResource(request, seller, "Product", `Live recycled lamp ${stamp}`);
+    // Three lamps: the seller puts all three on sale, the buyer takes two.
+    const product = await ownResource(request, seller, "Product", `Live recycled lamp ${stamp}`, 3);
 
     const designerPage = await as(browser, designer);
     await offer(designerPage, "design", design, { x: "120", y: "80", z: "60", quantity: "2" }, "Registered.");
@@ -243,7 +250,7 @@ test.describe("live marketplace with real sellers", () => {
     await offer(makerPage, "service", service, { x: "220", y: "220", z: "250", city: "Torino" }, "Registered.");
     await listBuild(makerPage, service, design);
     const sellerPage = await as(browser, seller);
-    await offer(sellerPage, "product", product, { price: "24.50" }, "Listed for sale.");
+    await offer(sellerPage, "product", product, { price: "24.50", units: "3" }, "3 on sale.");
     // The seller does not see the designer's resource (accountable-only listing).
     await sellerPage.getByTestId("market-track-design").click();
     await expect(sellerPage.locator(`[data-resource="${design}"]`)).toHaveCount(0);
@@ -263,7 +270,12 @@ test.describe("live marketplace with real sellers", () => {
       res => res.url().endsWith("/market/store/session") && res.request().method() === "POST"
     );
     await buyerPage.goto(`/project/${product}`);
-    await buyerPage.getByTestId("market-buy-stock").filter({ visible: true }).click();
+    const buy = buyerPage.getByTestId("market-buy-panel").filter({ visible: true });
+    await expect(buy).toContainText("3 units available", { timeout: 30000 });
+    await buy.getByTestId("market-buy-units-more").click();
+    await expect(buy.getByTestId("market-buy-stock")).toHaveText("Buy 2 · €49.00");
+    await buy.getByTestId("market-buy-stock").click();
+    await expect(buyerPage.getByTestId("market-checkout-line")).toHaveText("2 × €24.50", { timeout: 30000 });
     const stockOrder = await checkout(buyerPage);
     const sessionResponse = await login;
     const session = await sessionResponse.json();
@@ -304,7 +316,7 @@ test.describe("live marketplace with real sellers", () => {
     const toSeller = mailbox(seller.id).filter(m => m.content.subject === "marketNewOrder");
     expect(toSeller).toHaveLength(1);
     expect(toSeller[0].sender).toBe(buyer.id);
-    expect(toSeller[0].content.message).toMatchObject({ kind: "stock", orderId: stockOrder, totalEur: 24.5 });
+    expect(toSeller[0].content.message).toMatchObject({ kind: "stock", orderId: stockOrder, totalEur: 49 });
     const toMaker = mailbox(maker.id).filter(m => m.content.subject === "marketNewOrder");
     expect(toMaker).toHaveLength(1);
     expect(toMaker[0].content.message).toMatchObject({ kind: "build", orderId: buildOrder, itemId: design });
@@ -318,7 +330,21 @@ test.describe("live marketplace with real sellers", () => {
     await sellerPage.waitForURL(/\/market\/selling$/);
 
     await signMilestone(sellerPage, "stock", stockOrder);
-    await expect(sellerPage.getByTestId("market-stat-earned")).toHaveText("€24.50");
+    await expect(sellerPage.getByTestId("market-stat-earned")).toHaveText("€49.00");
+    // Two handed over, one still on sale; the seller withdraws it, then puts it back.
+    await sellerPage.reload(); // on-hand as Interfacer has it after the handover
+    const stock = sellerPage.locator(`[data-testid="market-products"] [data-testid="market-stock"]`).first();
+    await expect(stock.getByTestId("market-stock-available")).toHaveText("1", { timeout: 30000 });
+    await expect(stock.getByTestId("market-stock-sold")).toHaveText("2");
+    await stock.getByTestId("market-stock-withdraw").click();
+    await expect(stock.getByTestId("market-stock-message")).toHaveText("Withdrawn from sale.", { timeout: 30000 });
+    await expect(stock.getByTestId("market-stock-available")).toHaveText("0");
+    // Interfacer holds just one more lamp: two is refused before signing.
+    await stock.getByTestId("market-stock-units").fill("2");
+    await expect(stock.getByTestId("market-stock-save")).toBeDisabled();
+    await stock.getByTestId("market-stock-units").fill("1");
+    await stock.getByTestId("market-stock-save").click();
+    await expect(stock.getByTestId("market-stock-message")).toHaveText("1 on sale.", { timeout: 30000 });
     await signMilestone(makerPage, "build", buildOrder);
     await expect(makerPage.getByTestId("market-stat-earned")).toHaveText("€15.00");
     await expect(makerPage.getByTestId("market-stat-designs")).toHaveText("1");
@@ -367,6 +393,18 @@ test.describe("live marketplace with real sellers", () => {
       resourceInventoriedAs: { id: product },
       toResourceInventoriedAs: { primaryAccountable: { id: buyer.id } },
     });
+    const lamps = (
+      await gql(request, `query($id: ID!) { economicResource(id: $id) { onhandQuantity { hasNumericalValue } } }`, {
+        id: product,
+      })
+    ).economicResource;
+    expect(Number(lamps.onhandQuantity.hasNumericalValue)).toBe(1);
+    const moved = (
+      await gql(request, `query($id: ID!) { economicEvent(id: $id) { resourceQuantity { hasNumericalValue } } }`, {
+        id: stockReceipt.zenflows_event_id,
+      })
+    ).economicEvent;
+    expect(Number(moved.resourceQuantity.hasNumericalValue)).toBe(2);
     const produced = (
       await gql(
         request,

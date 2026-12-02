@@ -135,7 +135,7 @@ export default function MarketProjectPanel({
     return (
       <OwnerInvite
         title={t("Sell this product")}
-        body={t("Put one unit on sale: buyers pay you and ownership moves to them, recorded on Interfacer.")}
+        body={t("Put units on sale: buyers pay you and ownership moves to them, recorded on Interfacer.")}
         href={`/market/start-selling?product=${projectId}`}
         cta={t("Put it on sale")}
       />
