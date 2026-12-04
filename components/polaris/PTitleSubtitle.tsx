@@ -27,15 +27,18 @@ export default function PTitleSubtitle(props: Props) {
     return (
       <div className="w-full pb-8" style={{ borderBottom: "1px solid var(--ifr-border)" }}>
         <div className="flex gap-4 items-start w-full">
-          <div
-            className="shrink-0"
-            style={{
-              width: "var(--ifr-section-icon-size)",
-              height: "var(--ifr-section-icon-size)",
-              borderRadius: "16px",
-              backgroundColor: section.accent,
-            }}
-          />
+          {section.numbered && (
+            <div
+              aria-hidden="true"
+              className="ifr-section-step shrink-0 flex items-center justify-center"
+              style={{
+                width: "var(--ifr-section-icon-size)",
+                height: "var(--ifr-section-icon-size)",
+                borderRadius: "16px",
+                backgroundColor: section.accent,
+              }}
+            />
+          )}
           <div className="flex flex-col gap-1 flex-1 min-w-0">
             {title && <Text_ as={sectionTag}>{heading}</Text_>}
             {subtitle && (
