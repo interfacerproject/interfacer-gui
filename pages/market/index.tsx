@@ -16,7 +16,18 @@ import { useMarketClient } from "hooks/useMarketClient";
 import { useMarketResources } from "hooks/useMarketResources";
 import type { BuildListing, Design, Requirements, StoreProduct } from "lib/market/types";
 import { dims, eur, processCode, processLabel } from "lib/market/format";
-import { Avatar, Drawing, MarketHero, MarketNotice, PathTab, TypeChip, heading, mono } from "components/market/ui";
+import {
+  Avatar,
+  Drawing,
+  MARKET_CONTAINER,
+  MarketHero,
+  MarketNotice,
+  PathTab,
+  PathTabs,
+  TypeChip,
+  heading,
+  mono,
+} from "components/market/ui";
 
 export async function getStaticProps({ locale }: { locale: string }) {
   return {
@@ -163,9 +174,10 @@ const MarketCatalogue: NextPageWithLayout = () => {
           "Buy finished products from the makers who build them, or pick an open design and have a compatible workshop build it for you."
         )}
       >
-        <div className="flex flex-wrap gap-2">
+        <PathTabs label={t("What to browse")}>
           <PathTab
             active={view === "ready"}
+            panelId="market-results"
             onClick={() => setView("ready")}
             title={t("Ready-made")}
             subtitle={t("Finished products sellers have listed")}
@@ -181,11 +193,17 @@ const MarketCatalogue: NextPageWithLayout = () => {
             count={data ? buildable : undefined}
             icon={BuildIcon}
             testid="market-view-build"
+            panelId="market-results"
           />
-        </div>
+        </PathTabs>
       </MarketHero>
 
-      <div className="max-w-[1280px] mx-auto px-4 md:px-10 pt-8 pb-20 flex flex-wrap gap-8 items-start">
+      <div
+        id="market-results"
+        role="tabpanel"
+        aria-labelledby={view === "ready" ? "market-view-ready-tab" : "market-view-build-tab"}
+        className={`${MARKET_CONTAINER} pt-8 pb-20 flex flex-wrap gap-8 items-start`}
+      >
         <aside aria-label={t("Filters")} className="flex flex-col gap-6 flex-[1_1_232px] max-w-full">
           <label className="flex flex-col gap-2">
             <span className="text-[12px] font-semibold uppercase tracking-[0.08em] text-ifr-text-secondary">

@@ -49,10 +49,12 @@ import StockEditor, { stockRefusal } from "components/market/StockEditor";
 import UnitStepper, { MAX_UNITS } from "components/market/UnitStepper";
 import {
   FitChips,
+  MARKET_CONTAINER,
   MarketHero,
   MarketNotice,
   Panel,
   PathTab,
+  PathTabs,
   StatusChip,
   heading,
   mono,
@@ -986,9 +988,10 @@ const StartSelling: NextPageWithLayout = () => {
           "Bring your own services, products and designs. Everything you publish is signed by you and stays yours."
         )}
       >
-        <div className="flex flex-wrap gap-2">
+        <PathTabs label={t("How you sell")}>
           <PathTab
             active={active === "service"}
+            panelId="market-offer-panel"
             onClick={() => setTrack("service")}
             title={t("I build things")}
             subtitle={t("Offer your machines and the designs they fit")}
@@ -1011,6 +1014,7 @@ const StartSelling: NextPageWithLayout = () => {
           />
           <PathTab
             active={active === "product"}
+            panelId="market-offer-panel"
             onClick={() => setTrack("product")}
             title={t("I sell products")}
             subtitle={t("Put finished units on sale")}
@@ -1033,6 +1037,7 @@ const StartSelling: NextPageWithLayout = () => {
           />
           <PathTab
             active={active === "design"}
+            panelId="market-offer-panel"
             onClick={() => setTrack("design")}
             title={t("I publish designs")}
             subtitle={t("Let makers build what you designed")}
@@ -1053,10 +1058,16 @@ const StartSelling: NextPageWithLayout = () => {
             }
             testid="market-track-design"
           />
-        </div>
+        </PathTabs>
       </MarketHero>
 
-      <div className="max-w-[1180px] mx-auto px-4 md:px-10 pt-8 pb-20 flex flex-col gap-4" data-testid="market-offer">
+      <div
+        id="market-offer-panel"
+        role="tabpanel"
+        aria-labelledby={`market-track-${active}-tab`}
+        className={`${MARKET_CONTAINER} pt-8 pb-20 flex flex-col gap-4`}
+        data-testid="market-offer"
+      >
         {!user ? (
           <MarketNotice
             title={t("Sign in to start selling")}
