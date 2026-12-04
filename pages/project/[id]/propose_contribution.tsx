@@ -27,7 +27,7 @@ import { useInBoxContext } from "hooks/useInBox";
 import { submitContributionProposal } from "lib/contributionProposal";
 import { errorFormatter } from "lib/errorFormatter";
 import Link from "next/link";
-import { MessageSubject, ProposalNotification } from "../../notification";
+import { MessageSubject, ProposalNotification } from "lib/notifications/types";
 
 // Components
 import FetchProjectLayout, { useProject } from "components/layout/FetchProjectLayout";

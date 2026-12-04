@@ -57,7 +57,7 @@ loader._load = function (name, ...args) {
     return { __esModule: true, default: () => ({ addIdeaPoints() {}, addStrengthsPoints() {} }) };
   if (name === "components/types") return require("../../components/types");
   if (name === "lib/tagging") return { TAG_PREFIX: {} };
-  if (name === "lib/PointsDistribution" || name === "pages/notification") return {};
+  if (name === "lib/PointsDistribution" || name === "lib/notifications/types") return {};
   if (name === "lib/resourceMetadata") return require("../../lib/resourceMetadata");
   if (name === "lib/projectCreation") return require("../../lib/projectCreation");
   if (name === "lib/errorFormatter") return require("../../lib/errorFormatter");

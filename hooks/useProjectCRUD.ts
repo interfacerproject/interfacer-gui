@@ -27,7 +27,7 @@ import {
   productQuantity,
 } from "lib/projectCreation";
 import { useState } from "react";
-import { AddedAsContributorNotification, MessageSubject, ProposalNotification } from "pages/notification";
+import { AddedAsContributorNotification, MessageSubject, ProposalNotification } from "lib/notifications/types";
 
 export const useProjectCRUD = () => {
   const { user, client } = useAuth();
@@ -86,7 +86,8 @@ export const useProjectCRUD = () => {
       if (citedProject?.primaryAccountable?.id && citedProject.primaryAccountable.id !== user!.ulid) {
         const message: ProposalNotification = {
           originalResourceID: citedProject.id,
-          originalResourceName: citedProject.name || citedProject.id,
+          // Never the id: the receiver's feed looks the name up when it is missing.
+          originalResourceName: citedProject.name || "",
           proposalID: newProjectId,
           ownerName: user!.name,
           proposerName: user!.name,
@@ -100,13 +101,13 @@ export const useProjectCRUD = () => {
   };
 
   /** Record the contribution event, then tell the contributor (sendMessage is best-effort). */
-  const addContributor = async (contributor: string, processId: string, projectId: string) => {
+  const addContributor = async (contributor: string, processId: string, projectId: string, projectName: string) => {
     if (!client || !user || !projectTypes) return;
     await client.resources.contributeToResource(processId, projectTypes[ProjectType.DESIGN]);
     const message: AddedAsContributorNotification = {
       projectOwnerId: user!.ulid,
       text: "you have been added as a contributor to a project",
-      resourceName: projectId,
+      resourceName: projectName || projectId,
       resourceID: projectId,
       projectOwnerName: user!.name,
     };
@@ -298,7 +299,7 @@ export const useProjectCRUD = () => {
         for (const contributor of formData.contributors) {
           steps.push({
             name: step("contributor", { id: contributor }),
-            run: () => addContributor(contributor, processId, projectId),
+            run: () => addContributor(contributor, processId, projectId, formData.main.title),
           });
           steps.push({ name: step("ideaPoints"), run: () => addIdeaPoints(user!.ulid, IdeaPoints.OnContributions) });
           steps.push({

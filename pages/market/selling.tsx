@@ -15,7 +15,7 @@ import { useInBoxContext } from "hooks/useInBox";
 import { useMarketClient } from "hooks/useMarketClient";
 import { useMarketResources } from "hooks/useMarketResources";
 import type { BuildListing, SellerDashboard, SellerOrder } from "lib/market/types";
-import { eur, listingUnits, listingsOnSale, milestoneRefusal, sellerEarned } from "lib/market/format";
+import { eur, listingUnits, listingsOnSale, milestoneRefusal, saleStep, sellerEarned } from "lib/market/format";
 import StockEditor from "components/market/StockEditor";
 import { fulfilledNotice, sendMarketNotice } from "lib/market/notify";
 import { MarketHero, MarketNotice, Panel, StatusChip, TypeChip, heading, mono } from "components/market/ui";
@@ -31,18 +31,7 @@ export async function getStaticProps({ locale }: { locale: string }) {
   };
 }
 
-type Step = "canceled" | "awaiting_payment" | "to_fulfil" | "to_sign" | "on_hold" | "done";
-
-function stepOf(order: SellerOrder): Step {
-  if (order.status === "canceled") return "canceled";
-  // Stripe products are paid (authorized) at order, charged at delivery.
-  if (!(order.paid ?? order.captured)) return "awaiting_payment";
-  if (!order.receipt) return "to_fulfil";
-  const sync = order.receipt.zenflows_sync;
-  if (!sync || sync.status === "done") return "done";
-  if (sync.status === "blocked") return "on_hold";
-  return "to_sign";
-}
+const stepOf = saleStep;
 
 const Selling: NextPageWithLayout = () => {
   const { t } = useTranslation("common");

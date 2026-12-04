@@ -24,7 +24,7 @@ import { errorFormatter } from "lib/errorFormatter";
 import { acceptConflict, acceptContribution, runFollowUps } from "lib/proposalAcceptance";
 import { ProposedStatus } from "lib/types";
 import { useTranslation } from "next-i18next";
-import { MessageSubject } from "pages/notification";
+import { MessageSubject } from "lib/notifications/types";
 import { useEffect, useRef, useState } from "react";
 
 interface Resource {
