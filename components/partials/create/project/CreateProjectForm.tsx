@@ -250,7 +250,7 @@ export default function CreateProjectForm(props: Props) {
         <form onSubmit={handleSubmit(onSubmit)}>
           <CreateProjectHeader projectType={projectType} />
 
-          <FormColumns nav={<CreateProjectNav projectType={projectType} />}>
+          <FormColumns numbered nav={<CreateProjectNav projectType={projectType} />}>
             {createProjectError && (
               <Banner
                 status="critical"

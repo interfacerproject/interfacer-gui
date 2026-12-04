@@ -693,15 +693,29 @@ function ServiceCard({
         {cap && !editing ? (
           <div className="flex flex-wrap items-center gap-x-5 gap-y-2 px-4 py-3.5 bg-ifr-dark text-ifr-text-inverse">
             <span className="text-[12px] text-ifr-text-inverse-secondary">{t("Your machines")}</span>
-            <span className="flex flex-wrap gap-x-3.5 gap-y-1 text-[13px]" style={mono}>
-              <span>{cap.processes.map(processLabel).join(", ")}</span>
-              <span>{cap.materials.join(" · ")}</span>
-              <span>{dims(cap.build_volume_mm)}</span>
-              <span>{tolerance(cap.min_tolerance_mm)}</span>
-              <span>
-                {`${registered?.location.city ?? ""}, ${registered?.location.country_code.toUpperCase() ?? ""}`}
-              </span>
-            </span>
+            <dl className="m-0 flex flex-wrap gap-x-6 gap-y-2">
+              {[
+                [t("Processes"), cap.processes.map(processLabel).join(", ")],
+                [t("Materials"), cap.materials.join(" · ")],
+                [t("Build volume"), dims(cap.build_volume_mm)],
+                [t("Tolerance"), tolerance(cap.min_tolerance_mm)],
+                [
+                  t("Location"),
+                  [registered?.location.city, registered?.location.country_code?.toUpperCase()]
+                    .filter(Boolean)
+                    .join(", "),
+                ],
+              ]
+                .filter(([, value]) => value)
+                .map(([label, value]) => (
+                  <div key={label} className="flex flex-col gap-0.5 min-w-0">
+                    <dt className="text-[11px] uppercase tracking-[0.06em] text-ifr-text-inverse-secondary">{label}</dt>
+                    <dd className="m-0 text-[13px]" style={mono}>
+                      {value}
+                    </dd>
+                  </div>
+                ))}
+            </dl>
             <button
               type="button"
               className="ml-auto text-[14px] font-semibold text-ifr-yellow bg-transparent border-0 cursor-pointer"

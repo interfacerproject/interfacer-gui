@@ -237,7 +237,7 @@ export default function CreateDppForm() {
             )}
           />
 
-          <FormColumns nav={<CreateDppNav />}>
+          <FormColumns numbered nav={<CreateDppNav />}>
             <>
               {/* Select Product Section */}
               <FormSection id="select-product" accent={formAccents.dpp}>

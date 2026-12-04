@@ -306,27 +306,6 @@ function ProfileTabContent({
             </div>
           )}
         </div>
-
-        {/* Create button (owner only) */}
-        {isOwner && (
-          <Link href={ctaConfig.createUrl}>
-            <a
-              className="flex w-full items-center justify-center gap-2 px-3 no-underline transition-colors hover:opacity-90 sm:w-auto"
-              style={{
-                height: "var(--ifr-control-height)",
-                borderRadius: "var(--ifr-radius-sm)",
-                backgroundColor: "var(--ifr-yellow)",
-                fontFamily: "var(--ifr-font-body)",
-                fontSize: "var(--ifr-fs-sm)",
-                fontWeight: "var(--ifr-fw-medium)",
-                color: "var(--ifr-text-primary)",
-              }}
-            >
-              <Add size={16} />
-              {t(ctaConfig.createLabel)}
-            </a>
-          </Link>
-        )}
       </div>
 
       {/* Results grid */}
@@ -1274,7 +1253,7 @@ export default function ProfilePageNew() {
                       lineHeight: "1.2",
                     }}
                   >
-                    {isOwner ? `${t("Hi,")} ${person?.user || person?.name}` : person?.user || person?.name}
+                    {isOwner ? `${t("Hi,")} ${person?.name || person?.user}` : person?.name || person?.user}
                   </h1>
                   {person?.isVerified && (
                     <span
@@ -1323,6 +1302,14 @@ export default function ProfilePageNew() {
 
                 {/* Meta row */}
                 <div className="flex flex-wrap items-center gap-4 mt-1">
+                  {person?.user && person?.name && (
+                    <span
+                      className="truncate text-ifr-text-secondary"
+                      style={{ fontFamily: "var(--ifr-font-mono)", fontSize: "var(--ifr-fs-sm)" }}
+                    >
+                      {`@${person.user}`}
+                    </span>
+                  )}
                   {person?.primaryLocation?.name && (
                     <div className="flex min-w-0 max-w-full items-center gap-1.5">
                       <LocationMarkerIcon className="w-4 h-4" style={{ color: "var(--ifr-green)" }} />

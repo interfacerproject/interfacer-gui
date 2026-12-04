@@ -40,7 +40,7 @@ export default function BrUserAvatar(props: Props) {
       {img && <img className="w-full h-full object-cover" src={img} alt="" />}
       {!img && (
         <Avatar
-          size="full"
+          size="100%"
           name={u!.name}
           variant="beam"
           colors={["#F1BD4D", "#D8A946", "#02604B", "#F3F3F3", "#014837"]}
