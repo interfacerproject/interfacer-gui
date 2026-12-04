@@ -768,5 +768,10 @@
   "The seller now has only {{count}} available. Lower the quantity and try again.": "Der Verkäufer hat jetzt nur noch {{count}} verfügbar. Bitte verringern Sie die Menge und versuchen Sie es erneut.",
   "You no longer hold enough of this product in Interfacer to hand it over. If you still have it, add the units in Start selling; otherwise the buyer can ask to cancel. Nothing was charged.": "Sie haben in Interfacer nicht mehr genug von diesem Produkt, um es zu übergeben. Wenn Sie es noch haben, fügen Sie die Einheiten unter „Verkaufen starten“ hinzu; andernfalls kann der Käufer eine Stornierung beantragen. Es wurde nichts berechnet.",
   "You no longer hold this product in Interfacer, so it can't be handed over. Nothing was charged.": "Sie besitzen dieses Produkt in Interfacer nicht mehr, daher kann es nicht übergeben werden. Es wurde nichts berechnet.",
-  "This handover can't be recorded in Interfacer ({{detail}}). Nothing was charged; tell the marketplace operator.": "Diese Übergabe kann in Interfacer nicht erfasst werden ({{detail}}). Es wurde nichts berechnet; bitte informieren Sie den Betreiber des Marktplatzes."
+  "This handover can't be recorded in Interfacer ({{detail}}). Nothing was charged; tell the marketplace operator.": "Diese Übergabe kann in Interfacer nicht erfasst werden ({{detail}}). Es wurde nichts berechnet; bitte informieren Sie den Betreiber des Marktplatzes.",
+  "License": "Lizenz",
+  "Licenses": "Lizenzen",
+  "Licensed by {{licensor}}": "Lizenziert von {{licensor}}",
+  "How you can use, change and share it": "Wie du es nutzen, ändern und teilen kannst",
+  "Not stated by the source": "Von der Quelle nicht angegeben"
 }

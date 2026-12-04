@@ -8,6 +8,7 @@ import { BookmarkIcon, ExternalLinkIcon, StarIcon } from "@heroicons/react/outli
 import BrUserAvatar from "components/brickroom/BrUserAvatar";
 import DetailMap from "components/DetailMap";
 import DetailSection from "components/DetailSection";
+import LicenseSection from "components/partials/project/[id]/LicenseSection";
 import EntityTypeIcon from "components/EntityTypeIcon";
 import { useProject } from "components/layout/FetchProjectLayout";
 import ProjectCardImage from "components/ProjectCardImage";
@@ -94,8 +95,6 @@ function ProjectSidebarNew({
   // User-written links: only http(s) becomes an href (F14).
   const websiteLink = safeExternalUrl(meta.websiteLink);
   const repoUrl = safeExternalUrl(project.repo);
-  const license = project.license || (meta.licenses as Array<{ licenseId?: string }> | undefined)?.[0]?.licenseId;
-  const licensor = project.licensor || (meta.licensor as string | undefined);
   const importedOn = (meta.addedOn || meta.createdAt || meta.importedAt) as string | undefined;
   const basedOnDesignMeta = meta.basedOnDesign as { id?: string; name?: string } | string | undefined;
   const designId = basedOnDesignMeta
@@ -558,34 +557,6 @@ function ProjectSidebarNew({
               {importedOn && (
                 <p className="mt-1 mb-0 text-ifr-text-secondary" style={{ fontSize: "var(--ifr-fs-sm)" }}>
                   {t("Mirrored on {{date}}", { date: dayjs(importedOn).format("YYYY-MM-DD") })}
-                </p>
-              )}
-            </div>
-          </>
-        )}
-
-        {/* License provenance */}
-        {(license || licensor) && (
-          <>
-            <hr className="border-t border-[#c9cccf] m-0 mx-4" />
-            <div className="px-4 py-4">
-              <p
-                className="text-ifr-text-secondary mb-2"
-                style={{ fontFamily: "var(--ifr-font-body)", fontSize: "var(--ifr-fs-sm)" }}
-              >
-                {t("License")}
-              </p>
-              {license && (
-                <p
-                  className="m-0 text-ifr-text-primary break-words"
-                  style={{ fontFamily: "var(--ifr-font-body)", fontSize: "var(--ifr-fs-base)", fontWeight: 600 }}
-                >
-                  {license}
-                </p>
-              )}
-              {licensor && (
-                <p className="mt-1 mb-0 text-ifr-text-secondary" style={{ fontSize: "var(--ifr-fs-sm)" }}>
-                  {t("Licensed by {{licensor}}", { licensor })}
                 </p>
               )}
             </div>
@@ -1820,6 +1791,8 @@ export default function ProjectDetailNew({ isResource = false }: ProjectDetailNe
                 )}
               </div>
             </DetailSection>
+
+            <LicenseSection project={project} color={color} />
 
             <ProjectTraceability key={project.id} projectId={project.id!} />
 
