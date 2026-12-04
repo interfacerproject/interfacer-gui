@@ -21,7 +21,7 @@ import { useInBoxContext } from "hooks/useInBox";
 import { useResourceControl } from "hooks/useResourceControl";
 import useWallet from "hooks/useWallet";
 import { errorFormatter } from "lib/errorFormatter";
-import { acceptContribution, runFollowUps } from "lib/proposalAcceptance";
+import { acceptConflict, acceptContribution, runFollowUps } from "lib/proposalAcceptance";
 import { ProposedStatus } from "lib/types";
 import { useTranslation } from "next-i18next";
 import { MessageSubject } from "pages/notification";
@@ -92,7 +92,19 @@ export default function ProposalActions({ proposal, refetch }: ProposalActionsPr
   };
   const refresh = () => refetch().catch(e => console.error("Proposal refetch failed:", e));
   const fail = async (e: unknown) => {
-    if (mounted.current) setError(errorFormatter(e, t));
+    if (mounted.current) {
+      // Say what the owner can do instead of the generic "this changed".
+      const conflict = acceptConflict(e);
+      setError(
+        conflict === "origin_not_on_hand"
+          ? t(
+              "This product has no units on hand, so it can't take the contribution yet. Add units in Start selling, then accept again."
+            )
+          : conflict === "proposal_not_pending"
+          ? t("This proposal was already accepted or rejected.")
+          : errorFormatter(e, t)
+      );
+    }
     await refresh();
   };
 

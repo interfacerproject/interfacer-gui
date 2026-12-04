@@ -20,6 +20,17 @@ export async function acceptContribution(
   return resources.acceptContribution(proposalId);
 }
 
+/**
+ * Which accept conflict Zenflows reported (zenflows #91), when it is one the
+ * owner can act on: a sold-out origin, or a proposal already decided.
+ */
+export type AcceptConflict = "origin_not_on_hand" | "proposal_not_pending";
+export function acceptConflict(error: unknown): AcceptConflict | undefined {
+  const reason = (error as { graphQLErrors?: Array<{ extensions?: { reason?: unknown } }> } | null)?.graphQLErrors?.[0]
+    ?.extensions?.reason;
+  return reason === "origin_not_on_hand" || reason === "proposal_not_pending" ? reason : undefined;
+}
+
 export interface FollowUp {
   name: string;
   run: () => Promise<unknown>;
