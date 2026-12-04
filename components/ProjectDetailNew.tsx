@@ -41,6 +41,7 @@ import ReviewSection from "./ReviewSection";
 import useFeedbackApi, { type ReviewSummary } from "lib/feedback";
 import StepModelViewer from "./StepModelViewer";
 import { displayNote } from "lib/market/note";
+import { safeExternalUrl } from "lib/safeUrl";
 
 const ProjectTraceability = dynamic(() => import("./ProjectTraceability"), { ssr: false });
 
@@ -90,7 +91,9 @@ function ProjectSidebarNew({
   const meta = (project.metadata || {}) as Record<string, any>;
   const price = meta.price as string | undefined;
   const availability = meta.availability as string | undefined;
-  const websiteLink = meta.websiteLink as string | undefined;
+  // User-written links: only http(s) becomes an href (F14).
+  const websiteLink = safeExternalUrl(meta.websiteLink);
+  const repoUrl = safeExternalUrl(project.repo);
   const license = project.license || (meta.licenses as Array<{ licenseId?: string }> | undefined)?.[0]?.licenseId;
   const licensor = project.licensor || (meta.licensor as string | undefined);
   const importedOn = (meta.addedOn || meta.createdAt || meta.importedAt) as string | undefined;
@@ -194,9 +197,9 @@ function ProjectSidebarNew({
                 >
                   {t("Importing from LOSH is unavailable")}
                 </p>
-                {project.repo && (
+                {repoUrl && (
                   <a
-                    href={project.repo}
+                    href={repoUrl}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="w-full flex items-center justify-center gap-2 no-underline cursor-pointer hover:bg-ifr-hover transition-colors mt-2"
@@ -355,7 +358,7 @@ function ProjectSidebarNew({
                 {projectType === ProjectType.PRODUCT &&
                   (websiteLink ? (
                     <a
-                      href={websiteLink.startsWith("http") ? websiteLink : `https://${websiteLink}`}
+                      href={websiteLink}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="w-full flex items-center justify-center gap-2 no-underline cursor-pointer hover:bg-ifr-hover transition-colors"

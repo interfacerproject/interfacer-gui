@@ -16,9 +16,23 @@
 
 import MarkdownIt from "markdown-it";
 
+// Renders text written by other users into pages that hold the signing key.
+// Raw HTML stays off: it is escaped and shown as text (F14).
 const MdParser = new MarkdownIt({
-  html: true,
+  html: false,
   linkify: true,
   typographer: true,
 });
+
+// Links and images: relative paths, http(s), mailto and inline raster images
+// only. markdown-it's own check is a blocklist; this one is an allowlist.
+const SCHEME = /^([a-z][a-z0-9+.-]*):/;
+MdParser.validateLink = (url: string): boolean => {
+  const value = url.trim().toLowerCase();
+  const scheme = SCHEME.exec(value)?.[1];
+  if (!scheme) return true;
+  if (scheme === "http" || scheme === "https" || scheme === "mailto") return true;
+  return /^data:image\/(gif|png|jpeg|webp);/.test(value);
+};
+
 export default MdParser;
