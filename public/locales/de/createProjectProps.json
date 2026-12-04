@@ -121,5 +121,9 @@
   "Include": "Beifügen",
   "Add here a link to the repository or page where the projects files or description are contained. The link will be visible in the project page.": "Fügen Sie hier einen Link zum Repository oder zur Seite hinzu, wo die Projektdateien oder die Beschreibung enthalten sind. \nDer Link wird auf der Projektseite sichtbar sein.",
   "Add new license": "Neue Lizenz hinzufügen",
-  "Click here to upload or Drag and drop": "Klicken Sie hier zum Hochladen oder per Drag & Drop"
+  "Click here to upload or Drag and drop": "Klicken Sie hier zum Hochladen oder per Drag & Drop",
+  "Units you hold": "Einheiten in deinem Besitz",
+  "How many pieces of this product you have now. You can add more later, when you make them.": "Wie viele Stück dieses Produkts du jetzt hast. Weitere kannst du später hinzufügen, wenn du sie herstellst.",
+  "Enter a whole number from 1 to 10000": "Gib eine ganze Zahl von 1 bis 10000 ein",
+  "Stock": "Bestand"
 }

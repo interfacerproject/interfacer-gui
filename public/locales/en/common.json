@@ -1,4 +1,28 @@
 {
+  "resourceAccess": {
+    "controller": "You control this resource.",
+    "loading": "Checking editing access… Your draft is kept.",
+    "read-only": "This resource is controlled by another person. You can review the form, but editing is paused. Your draft is kept.",
+    "unassigned": "No controller is assigned to this resource. Editing is unavailable until control is assigned. Your draft is kept.",
+    "organization": "Organization permissions are not evaluated in this personal-access view. Editing is paused; your draft is kept.",
+    "error": "Editing access could not be verified. Editing is paused; your draft is kept. Check again to retry.",
+    "checkAgain": "Check access again"
+  },
+  "claimFlow": {
+    "unavailable": "Import is unavailable because the source agent is not configured. Your form has not been submitted.",
+    "detailsIncomplete": "The resource was imported, but its details or navigation could not be completed. Open the imported project to review it. Do not import it again.",
+    "openImportedProject": "Open imported project"
+  },
+  "requestErrors": {
+    "permissionDenied": "You do not have permission to perform this action.",
+    "sessionRequired": "Your session could not be verified. Sign in before trying again.",
+    "signingFailed": "The request could not be signed. Restore your session before saving.",
+    "networkError": "The service could not be reached. Check whether your changes were saved before trying again.",
+    "invalidResponse": "The service returned an invalid response. Check whether your changes were saved before trying again.",
+    "conflict": "This item has changed. Review the latest version before saving again.",
+    "rateLimited": "Too many requests. Wait a moment before trying again.",
+    "serviceUnavailable": "The service is unavailable. Check whether your changes were saved before trying again."
+  },
   "Go back and discard": "Go back and discard",
   "all set!": "all set!",
   "Go to home": "Go to home",
@@ -292,5 +316,62 @@
   "Importing from LOSH is unavailable": "Importing from LOSH is unavailable",
   "Mirrored on {{date}}": "Mirrored on {{date}}",
   "Source": "Source",
-  "Import": "Import"
+  "Import": "Import",
+  "draftConflict": {
+    "message": "Someone changed {{fields}} after you opened this form. Your draft is kept: compare it with the current project, then choose.",
+    "keepMine": "Save my version anyway",
+    "discard": "Discard my draft and load the latest version"
+  },
+  "contributionProposal": {
+    "followUpsFailed": "Your proposal was created, but these follow-up steps failed – {{steps}}",
+    "openProposal": "Open the proposal",
+    "notification": "notification",
+    "ideaPoints": "idea points",
+    "strengthsPoints": "strengths points"
+  },
+  "projectCreation": {
+    "errorTitle": "The project could not be created",
+    "createdWithIssues": "Your project was created.",
+    "failed": "These steps failed – {{steps}}",
+    "skippedTitle": "These steps were skipped:",
+    "open": "Open the project",
+    "steps": {
+      "image": "image {{name}}",
+      "dpp": "digital product passport",
+      "citeDesign": "cite the linked design",
+      "markManufacturable": "mark the linked design manufacturable",
+      "relation": "relation {{id}}",
+      "contributor": "contributor {{id}}",
+      "ideaPoints": "idea points",
+      "strengthsPoints": "strengths points",
+      "skipped": {
+        "notController": "only the design’s controller can do this",
+        "controlUnknown": "the design’s controller could not be checked"
+      }
+    },
+    "skippedItem": "{{name}} – {{reason}}"
+  },
+  "{{count}} makers_one": "{{count}} maker",
+  "{{count}} makers can build this_one": "{{count}} maker can build this",
+  "{{count}} makers can't build it right now_one": "{{count}} maker can't build it right now",
+  "{{count}} pieces_one": "{{count}} piece",
+  "{{count}} pieces, material included_one": "{{count}} piece, material included",
+  "ready in {{count}} days_one": "ready in {{count}} day",
+  "{{count}} days_one": "{{count}} day",
+  "About {{count}} days. You can follow each step._one": "About {{count}} day. You can follow each step.",
+  "{{count}} ready-made products_one": "{{count}} ready-made product",
+  "{{count}} designs you can get built_one": "{{count}} design you can get built",
+  "{{count}} designs your machines can't build yet_one": "{{count}} design your machines can't build yet",
+  "Published · {{count}} makers build it_one": "Published · {{count}} maker builds it",
+  "{{count}} pieces by {{maker}}_one": "{{count}} piece by {{maker}}",
+  "You can ask to cancel until it is built, and to return it within {{count}} days of the handover._one": "You can ask to cancel until it is built, and to return it within {{count}} day of the handover.",
+  "You can ask to cancel until it is delivered, and to return it within {{count}} days of delivery._one": "You can ask to cancel until it is delivered, and to return it within {{count}} day of delivery.",
+  "This profile could not be loaded right now.": "This profile could not be loaded right now.",
+  "Try again": "Try again",
+  "Check these numbers: {{fields}}": "Check these numbers: {{fields}}",
+  "License": "License",
+  "Licenses": "Licenses",
+  "Licensed by {{licensor}}": "Licensed by {{licensor}}",
+  "How you can use, change and share it": "How you can use, change and share it",
+  "Not stated by the source": "Not stated by the source"
 }

@@ -13,12 +13,13 @@ import MaterialsStep from "../create/project/steps/MaterialsStep";
 import ModelFilesStep from "../create/project/steps/ModelFilesStep";
 import PowerRequirementsStep from "../create/project/steps/PowerRequirementsStep";
 import ProductFiltersStep from "../create/project/steps/ProductFiltersStep";
+import ProductUnitsStep from "../create/project/steps/ProductUnitsStep";
 import RelationsStep from "../create/project/steps/RelationsStep";
 import ServiceFiltersStep from "../create/project/steps/ServiceFiltersStep";
 
 //
 
-export type ProjectSectionsIDs = keyof CreateProjectValues | "importDesign" | "included";
+export type ProjectSectionsIDs = keyof CreateProjectValues | "importDesign" | "included" | "stock";
 
 export type ProjectSection = {
   navLabel: string;
@@ -98,6 +99,13 @@ export const projectSections: Array<ProjectSection> = [
     for: [ProjectType.PRODUCT],
     // required: [ProjectType.PRODUCT],
     editPage: "edit/location",
+  },
+  {
+    // Create only (no editPage): later units are added from Start selling.
+    navLabel: "Stock",
+    id: "stock",
+    component: <ProductUnitsStep />,
+    for: [ProjectType.PRODUCT],
   },
   {
     navLabel: "Location",

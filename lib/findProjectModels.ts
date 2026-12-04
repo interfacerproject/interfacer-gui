@@ -44,8 +44,9 @@ function isResolvableUrl(value: string): boolean {
   }
 
   try {
-    new URL(value);
-    return true;
+    // Only http(s) can become a model's href or download link (F14).
+    const { protocol } = new URL(value);
+    return protocol === "https:" || protocol === "http:";
   } catch {
     return false;
   }
@@ -156,7 +157,7 @@ function normalizeEntry(entry: RawModelEntry): ProjectModelDescriptor | null {
   const isDppFile = entry.storage === "dpp" && Boolean(entry.id);
   const resolvedUrl = isDppFile ? buildDppPreviewUrl(entry.id!, name, mimeType) : url;
   const resolvedDownloadUrl = isDppFile
-    ? buildDppDownloadUrl(entry.id!, entry.downloadUrl || explicitUrl || url)
+    ? buildDppDownloadUrl(entry.id!, entry.downloadUrl && isResolvableUrl(entry.downloadUrl) ? entry.downloadUrl : url)
     : entry.downloadUrl && isResolvableUrl(entry.downloadUrl)
     ? entry.downloadUrl
     : url;

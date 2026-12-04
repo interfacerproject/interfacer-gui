@@ -12,9 +12,18 @@ import { createContext } from "react";
 export interface FormSectionStyle {
   /** Background of the marker beside a section heading, tinted per entity type. */
   accent: string;
+  /**
+   * The sections are the steps of one form: the marker shows the step number.
+   * Otherwise (edit pages, profile) no marker is drawn, since an empty tinted
+   * square reads as a missing icon.
+   */
+  numbered?: boolean;
 }
 
 export const FormSectionContext = createContext<FormSectionStyle | null>(null);
+
+/** Set by FormColumns when its sections are numbered steps. */
+export const NumberedSectionsContext = createContext(false);
 
 /** Marker tints, one per entity the creation flows produce. */
 export const formAccents = {

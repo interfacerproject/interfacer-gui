@@ -26,7 +26,7 @@ export async function interceptGQL(
   return reqs;
 }
 
-const storageObject = {
+export const storageObject = {
   ethereumPrivateKey: process.env.ETHEREUMPRIVATEKEY,
   authName: process.env.AUTHNAME,
   authId: process.env.AUTHID,
