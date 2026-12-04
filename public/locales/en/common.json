@@ -368,5 +368,10 @@
   "You can ask to cancel until it is delivered, and to return it within {{count}} days of delivery._one": "You can ask to cancel until it is delivered, and to return it within {{count}} day of delivery.",
   "This profile could not be loaded right now.": "This profile could not be loaded right now.",
   "Try again": "Try again",
-  "Check these numbers: {{fields}}": "Check these numbers: {{fields}}"
+  "Check these numbers: {{fields}}": "Check these numbers: {{fields}}",
+  "License": "License",
+  "Licenses": "Licenses",
+  "Licensed by {{licensor}}": "Licensed by {{licensor}}",
+  "How you can use, change and share it": "How you can use, change and share it",
+  "Not stated by the source": "Not stated by the source"
 }
