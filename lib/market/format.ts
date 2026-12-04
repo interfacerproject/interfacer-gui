@@ -247,3 +247,40 @@ export function addUnitsRefusal(error: unknown, t: (k: string, o?: Record<string
     return t("Units can't be added to a product that contains other resources or is contained in one.");
   return t("Could not add units: {{reason}}", { reason: messages.filter(Boolean)[0] ?? "" });
 }
+
+type T = (k: string, o?: Record<string, unknown>) => string;
+
+// A buyer's checkout refused because the seller no longer holds the units in
+// Interfacer (#969): Medusa re-reads the seller's on-hand before payment and
+// before the order exists. null = not an on-hand refusal.
+export function onhandRefusal(reason: string, t: T): string | null {
+  const [code, detail = ""] = reason.split(/:\s*/, 2);
+  if (code === "stock_exceeds_onhand") {
+    const most = /at most (\d+)/.exec(detail)?.[1];
+    if (most === "0") return t("The seller no longer has this product. Nothing was charged.");
+    return most
+      ? t("The seller now has only {{count}} available. Lower the quantity and try again.", { count: Number(most) })
+      : t("Fewer units are available now. Lower the quantity and try again.");
+  }
+  if (code === "catalog_owner_required" || code === "listing_resource_unavailable")
+    return t("The seller no longer has this product. Nothing was charged.");
+  return null;
+}
+
+// Why the seller's "Mark delivered" / "Mark built" was refused, in their words.
+// Every one of these is refused before the buyer's payment is captured.
+export function milestoneRefusal(reason: string, t: T): string {
+  const [code, detail = ""] = reason.split(/:\s*/, 2);
+  if (code === "listing_resource_unavailable")
+    return t(
+      "You no longer hold enough of this product in Interfacer to hand it over. If you still have it, add the units in Start selling; otherwise the buyer can ask to cancel. Nothing was charged."
+    );
+  if (code === "catalog_owner_required")
+    return t("You no longer hold this product in Interfacer, so it can't be handed over. Nothing was charged.");
+  if (code === "zenflows_mapping_required")
+    return t(
+      "This handover can't be recorded in Interfacer ({{detail}}). Nothing was charged; tell the marketplace operator.",
+      { detail }
+    );
+  return reason;
+}

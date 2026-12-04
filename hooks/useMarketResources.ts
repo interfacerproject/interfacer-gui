@@ -31,9 +31,15 @@ export interface MarketResource {
   onhand?: number; // Zenflows on-hand quantity
 }
 
-export function useMarketResources(ids: string[]): { resources: Record<string, MarketResource>; loading: boolean } {
+export function useMarketResources(ids: string[]): {
+  resources: Record<string, MarketResource>;
+  loading: boolean;
+  // Re-read on-hand after a delivery, a stock change or new units: the query
+  // is cached by its ids, which a milestone doesn't change (#972).
+  refetch: () => Promise<unknown>;
+} {
   const unique = useMemo(() => Array.from(new Set(ids)).sort(), [ids]);
-  const { data, loading } = useQuery<any>(MARKET_RESOURCES, {
+  const { data, loading, refetch } = useQuery<any>(MARKET_RESOURCES, {
     variables: { ids: unique, first: Math.max(unique.length, 1) },
     skip: unique.length === 0,
   });
@@ -53,5 +59,9 @@ export function useMarketResources(ids: string[]): { resources: Record<string, M
     }
     return out;
   }, [data]);
-  return { resources, loading: unique.length > 0 && loading };
+  return {
+    resources,
+    loading: unique.length > 0 && loading,
+    refetch: () => (unique.length ? refetch() : Promise.resolve()),
+  };
 }

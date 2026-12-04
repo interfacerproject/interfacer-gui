@@ -766,5 +766,10 @@
   "Add to what I hold": "Aggiungi a quelle che possiedi",
   "You now hold {{count}}.": "Ora ne possiedi {{count}}.",
   "Units can't be added to a product that contains other resources or is contained in one.": "Non si possono aggiungere unità a un prodotto che contiene altre risorse o è contenuto in una.",
-  "Could not add units: {{reason}}": "Impossibile aggiungere unità: {{reason}}"
+  "Could not add units: {{reason}}": "Impossibile aggiungere unità: {{reason}}",
+  "The seller no longer has this product. Nothing was charged.": "Il venditore non ha più questo prodotto. Non ti è stato addebitato nulla.",
+  "The seller now has only {{count}} available. Lower the quantity and try again.": "Il venditore ora ne ha solo {{count}} disponibili. Riduci la quantità e riprova.",
+  "You no longer hold enough of this product in Interfacer to hand it over. If you still have it, add the units in Start selling; otherwise the buyer can ask to cancel. Nothing was charged.": "In Interfacer non hai più abbastanza unità di questo prodotto per consegnarlo. Se le hai ancora, aggiungile in Inizia a vendere; altrimenti l'acquirente può chiedere di annullare. Non è stato addebitato nulla.",
+  "You no longer hold this product in Interfacer, so it can't be handed over. Nothing was charged.": "Non detieni più questo prodotto in Interfacer, quindi non può essere consegnato. Non è stato addebitato nulla.",
+  "This handover can't be recorded in Interfacer ({{detail}}). Nothing was charged; tell the marketplace operator.": "Questa consegna non può essere registrata in Interfacer ({{detail}}). Non è stato addebitato nulla; avvisa chi gestisce il marketplace."
 }

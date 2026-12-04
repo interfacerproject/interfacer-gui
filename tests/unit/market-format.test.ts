@@ -232,3 +232,33 @@ test("addUnitsRefusal says why Zenflows refused new units", async () => {
   );
   assert.match(addUnitsRefusal(new Error("network down"), t), /^Could not add units: \{\{reason\}\}\|.*network down/);
 });
+
+test("onhandRefusal: the buyer learns the seller holds fewer units, and that nothing was charged (#969)", async () => {
+  const { onhandRefusal } = await import("../../lib/market/format");
+  const t = (k: string, o?: Record<string, unknown>) => (o ? `${k}|${JSON.stringify(o)}` : k);
+  assert.equal(
+    onhandRefusal("stock_exceeds_onhand: at most 2 available", t),
+    'The seller now has only {{count}} available. Lower the quantity and try again.|{"count":2}'
+  );
+  assert.equal(
+    onhandRefusal("stock_exceeds_onhand: at most 0 available", t),
+    "The seller no longer has this product. Nothing was charged."
+  );
+  assert.equal(
+    onhandRefusal("catalog_owner_required", t),
+    "The seller no longer has this product. Nothing was charged."
+  );
+  assert.equal(onhandRefusal("self_purchase_forbidden", t), null);
+});
+
+test("milestoneRefusal: why a delivery was refused, before any capture (#969, #970)", async () => {
+  const { milestoneRefusal } = await import("../../lib/market/format");
+  const t = (k: string, o?: Record<string, unknown>) => (o ? `${k}|${JSON.stringify(o)}` : k);
+  assert.match(milestoneRefusal("listing_resource_unavailable", t), /^You no longer hold enough/);
+  assert.match(milestoneRefusal("catalog_owner_required", t), /^You no longer hold this product/);
+  assert.equal(
+    milestoneRefusal("zenflows_mapping_required: zenflows_unit_required", t),
+    'This handover can\'t be recorded in Interfacer ({{detail}}). Nothing was charged; tell the marketplace operator.|{"detail":"zenflows_unit_required"}'
+  );
+  assert.equal(milestoneRefusal("seller_order_required", t), "seller_order_required");
+});
