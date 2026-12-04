@@ -326,7 +326,7 @@ test.describe("live marketplace with real sellers", () => {
     await sellerPage.goto("/notification");
     const notice = sellerPage.getByTestId("market-notice-marketNewOrder");
     await expect(notice).toContainText(`Live recycled lamp ${stamp}`, { timeout: 30000 });
-    await notice.getByRole("link", { name: "Go to Selling" }).click();
+    await notice.getByRole("link", { name: "Fulfil in Selling" }).click();
     await sellerPage.waitForURL(/\/market\/selling$/);
 
     await signMilestone(sellerPage, "stock", stockOrder);

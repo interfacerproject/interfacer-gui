@@ -119,19 +119,20 @@ test.describe("Notification", () => {
     await expect(rows).toHaveCount(8, { timeout: 30000 });
     // The unhandled order, request and return come before the newer citation.
     await expect(rows.first()).toHaveAttribute("data-testid", "market-notice-marketNewOrder");
-    await expect(rows.first()).toContainText("Anna bought Recycled lamp · €24.00");
+    await expect(rows.first()).toContainText("Anna bought Recycled lamp for €24.00");
     await expect(page.getByTestId("notification-group-todo").locator("li")).toHaveCount(3);
-    await expect(page.getByTestId("notification-group-today")).toContainText("Carla included your project Cable clip");
-    // The citation leads to the project that included it (was a broken /proposal link).
-    await expect(page.getByTestId("notice-project-cited").getByRole("link", { name: "See where" })).toHaveAttribute(
-      "href",
-      "/project/CITING"
+    await expect(page.getByTestId("notification-group-today")).toContainText(
+      "Carla included Cable clip in one of their projects"
     );
+    // The citation leads to the project that included it (was a broken /proposal link).
+    await expect(
+      page.getByTestId("notice-project-cited").getByRole("link", { name: "See their project" })
+    ).toHaveAttribute("href", "/project/CITING");
     // Markdown in the request is rendered, the actor is named once.
     const request = page.getByTestId("notice-contributionrequest");
     await expect(request.locator("strong")).toHaveText("taller");
     await expect(request.getByText("Bob", { exact: true })).toHaveCount(1);
-    await expect(page.getByTestId("notification-summary")).toHaveText("3 unread · 3 to do");
+    await expect(page.getByTestId("notification-summary")).toHaveText("3 unread, 3 to do");
   });
 
   test("filters by marketplace and to do", async () => {
@@ -181,7 +182,7 @@ test.describe("Notification", () => {
       inbox().map(m => ({ ...m, read: true }))
     );
     await page.goto("/notification");
-    await expect(page.getByTestId("notification-summary")).toHaveText(/^All read/, { timeout: 30000 });
+    await expect(page.getByTestId("notification-summary")).toHaveText("All read, 2 to do", { timeout: 30000 });
     await expect(page.getByRole("button", { name: /Mark all as read/ })).toHaveCount(0);
   });
 });

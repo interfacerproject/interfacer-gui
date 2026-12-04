@@ -10,6 +10,9 @@ import {
   needsSales,
   pendingProposalIds,
 } from "../../lib/notifications/feed";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { sentenceParts, SLOT_MARKERS, timeAgo } from "../../lib/notifications/time";
 import { MessageSubject } from "../../lib/notifications/types";
 import { MarketSubject } from "../../lib/market/notify";
 import type { SellerOrder } from "../../lib/market/types";
@@ -64,11 +67,13 @@ test("a request stays to do while the proposal is pending, even once read; decid
   });
   const byId = Object.fromEntries(feed.map(i => [i.action.href, i]));
   assert.equal(byId["/proposal/pending"].todo, true);
-  assert.equal(byId["/proposal/pending"].action.label, "Decide");
+  assert.equal(byId["/proposal/pending"].action.label, "Review proposal");
+  assert.ok(byId["/proposal/pending"].hint, "a pending request says what to do");
   assert.equal(byId["/proposal/accepted"].todo, false);
-  assert.equal(byId["/proposal/accepted"].outcome, "Accepted");
-  assert.equal(byId["/proposal/refused"].outcome, "Rejected");
-  assert.equal(byId["/proposal/refused"].action.label, "Open the proposal");
+  assert.deepEqual(byId["/proposal/accepted"].outcome, { label: "Accepted", tone: "positive" });
+  assert.deepEqual(byId["/proposal/refused"].outcome, { label: "Declined", tone: "neutral" });
+  assert.equal(byId["/proposal/refused"].action.label, "Open proposal");
+  assert.equal(byId["/proposal/refused"].hint, undefined);
 });
 
 test("without statuses, unread stands in for to do", () => {
@@ -97,10 +102,14 @@ test("a new order is to do until fulfilled and signed; done or canceled orders a
     { sales }
   );
   assert.deepEqual(
-    feed.filter(i => i.todo).map(i => i.subject + ":" + i.amount),
-    [`${MarketSubject.NEW_ORDER}:€24.00`, `${MarketSubject.NEW_ORDER}:€24.00`]
+    feed.filter(i => i.todo).map(i => `${i.sentence}|${i.amount}|${i.action.label}`),
+    Array(2).fill("{{actor}} bought {{object}} for {{amount}}|€24.00|Fulfil in Selling")
   );
-  assert.equal(feed.filter(i => i.todo).length, 2);
+  assert.deepEqual(
+    feed.filter(i => !i.todo).map(i => i.outcome?.label),
+    ["Fulfilled", "Cancelled", undefined],
+    "handled orders say how they ended; an order Selling does not know has no outcome"
+  );
 });
 
 test("a return request is to do only while it awaits the seller's answer", () => {
@@ -122,8 +131,12 @@ test("a return request is to do only while it awaits the seller's answer", () =>
   const feed = buildFeed([ask("waiting"), ask("answered")], {
     sales: { orders: {}, requested: new Set(["waiting"]) },
   });
-  assert.deepEqual(feed.map(i => `${i.todo}:${i.verb}`).sort(), ["false:asks to return", "true:asks to return"]);
-  assert.equal(feed.filter(i => i.todo).length, 1);
+  const todo = feed.find(i => i.todo)!;
+  const answered = feed.find(i => !i.todo)!;
+  assert.equal(todo.sentence, "{{actor}} wants to return {{object}}");
+  assert.equal(todo.action.label, "Answer in Selling");
+  assert.equal(answered.outcome?.label, "Answered");
+  assert.equal(answered.hint, undefined);
 });
 
 test("buyer-side and informational notices are never to do", () => {
@@ -146,6 +159,7 @@ test("buyer-side and informational notices are never to do", () => {
   ]);
   assert.ok(feed.every(i => !i.todo));
   assert.deepEqual(feed.map(i => i.action.href).sort(), ["/market/orders/o", "/project/r", "/proposal/p"]);
+  assert.ok(feed.every(i => !i.outcome));
 });
 
 test("one sentence per row: the actor once, a verb, an object with its link", () => {
@@ -157,7 +171,7 @@ test("one sentence per row: the actor once, a verb, an object with its link", ()
     ),
   ]);
   assert.equal(cited.actorName, "Carla");
-  assert.equal(cited.verb, "included your project");
+  assert.equal(cited.sentence, "{{actor}} included {{object}} in one of their projects");
   assert.deepEqual(cited.object, { name: "Cable clip", href: "/project/mine" });
   // Was /proposal/<project id> (a broken link): it is the citing project.
   assert.equal(cited.action.href, "/project/citing");
@@ -221,4 +235,95 @@ test("what to load: proposal ids of requests, sales only for seller notices", ()
     ]),
     false
   );
+});
+
+// Every message kind, for the copy checks below.
+function everyKind(): InboxMessage[] {
+  const m = (subject: string, message: any) => msg(subject, message, 1);
+  const market = { kind: "stock", orderId: "o", itemId: "i", itemName: "Lamp" };
+  return [
+    request("p", 1),
+    m(MessageSubject.CONTRIBUTION_ACCEPTED, { proposalID: "p", originalResourceName: "Shade", ownerName: "O" }),
+    m(MessageSubject.CONTRIBUTION_REJECTED, { proposalID: "p", originalResourceName: "Shade", ownerName: "O" }),
+    m(MessageSubject.PROJECT_CITED, { proposalID: "c", originalResourceName: "Clip", proposerName: "C" }),
+    m(MessageSubject.ADDED_AS_CONTRIBUTOR, { resourceID: "r", resourceName: "Table", projectOwnerName: "O", text: "" }),
+    ...["stock", "build"].flatMap(kind => [
+      m(MarketSubject.NEW_ORDER, { ...market, kind, buyerName: "A", totalEur: 5 }),
+      m(MarketSubject.NEW_ORDER, { ...market, kind, buyerName: "A" }),
+      m(MarketSubject.ORDER_FULFILLED, { ...market, kind, sellerName: "S" }),
+    ]),
+    ...(["requested", "withdrawn", "accepted", "rejected", "refunded"] as const).flatMap(event =>
+      (["return", "cancellation"] as const).flatMap(caseKind => [
+        m(MarketSubject.AFTERSALE, { ...market, event, caseKind, actorName: "D", amountCents: 100 }),
+        m(MarketSubject.AFTERSALE, { ...market, event, caseKind, actorName: "D" }),
+      ])
+    ),
+  ];
+}
+
+test("every text the feed shows is translated, with the same name slots in each language", () => {
+  const locales = ["en", "it", "de", "fr"].map(l => ({
+    l,
+    keys: JSON.parse(readFileSync(join(__dirname, `../../public/locales/${l}/notificationProps.json`), "utf8")),
+  }));
+  const handled = {
+    proposals: { p: "ACCEPTED" },
+    sales: {
+      orders: { o: order("o", { receipt: { zenflows_sync: { status: "done" } } as any }) },
+      requested: new Set<string>(),
+    },
+  };
+  const items = [...buildFeed(everyKind()), ...buildFeed(everyKind(), handled)];
+  const texts = new Set<string>();
+  for (const i of items) {
+    texts.add(i.sentence);
+    texts.add(i.action.label);
+    if (i.hint) texts.add(i.hint);
+    if (i.outcome) texts.add(i.outcome.label);
+  }
+  const slots = (text: string) => (text.match(/\{\{\w+\}\}/g) || []).sort().join(" ");
+  for (const text of Array.from(texts)) {
+    for (const { l, keys } of locales) {
+      assert.ok(typeof keys[text] === "string", `${l} is missing "${text}"`);
+      assert.equal(slots(keys[text]), slots(text), `${l} "${text}" has other slots`);
+    }
+  }
+  // Each sentence shows the actor and the object; the amount whenever there is one.
+  for (const i of items) {
+    assert.match(i.sentence, /\{\{actor\}\}/);
+    assert.match(i.sentence, /\{\{object\}\}/);
+    assert.equal(i.sentence.includes("{{amount}}"), !!i.amount, i.sentence);
+  }
+});
+
+test("sentences split into text and name slots in the language's own order", () => {
+  const it = "{{actor}} ti ha rimborsato {{amount}} per {{object}}"
+    .replace("{{actor}}", SLOT_MARKERS.actor)
+    .replace("{{amount}}", SLOT_MARKERS.amount)
+    .replace("{{object}}", SLOT_MARKERS.object);
+  assert.deepEqual(
+    sentenceParts(it).map(p => p.slot ?? p.text),
+    ["actor", " ti ha rimborsato ", "amount", " per ", "object"]
+  );
+  // An untranslated key still splits.
+  assert.deepEqual(
+    sentenceParts("{{actor}} bought {{object}}").map(p => p.slot ?? p.text),
+    ["actor", " bought ", "object"]
+  );
+  // Other braces are just text.
+  assert.deepEqual(
+    sentenceParts("x {{name}} y").map(p => p.slot ?? p.text),
+    ["x {{name}} y"]
+  );
+});
+
+test("times are short and localized, then a date", () => {
+  const at = (minutes: number) => new Date(NOW.getTime() - minutes * 60_000);
+  assert.equal(timeAgo(at(0), NOW, "en"), "now");
+  assert.equal(timeAgo(at(5), NOW, "en"), "5 min. ago");
+  assert.equal(timeAgo(at(60 * 24), NOW, "en"), "yesterday");
+  assert.equal(timeAgo(at(60 * 24), NOW, "it"), "ieri");
+  assert.equal(timeAgo(at(60 * 24 * 3), NOW, "en"), "3 days ago");
+  assert.equal(timeAgo(at(60 * 24 * 10), NOW, "en"), "Nov 24");
+  assert.equal(timeAgo(new Date("2025-03-03T10:00:00Z"), NOW, "it"), "3 mar 2025");
 });

@@ -40,7 +40,8 @@ const Notification = () => {
   const counts = feedCounts(items);
   const [filter, setFilter] = useState<FeedFilter>("all");
   const [marking, setMarking] = useState(false);
-  const sections = groupFeed(items, filter);
+  const now = new Date();
+  const sections = groupFeed(items, filter, now);
 
   const filterLabel: Record<FeedFilter, string> = {
     all: t("All"),
@@ -83,8 +84,12 @@ const Notification = () => {
             </h1>
             {!isLoading && !error ? (
               <p className="m-0 mt-1 text-[15px] text-ifr-text-secondary" data-testid="notification-summary">
-                {counts.unread ? t("{{count}} unread", { count: counts.unread }) : t("All read")}
-                {counts.todo ? ` · ${t("{{count}} to do", { count: counts.todo })}` : ""}
+                {[
+                  counts.unread ? t("{{count}} unread", { count: counts.unread }) : t("All read"),
+                  counts.todo ? t("{{count}} to do", { count: counts.todo }) : "",
+                ]
+                  .filter(Boolean)
+                  .join(", ")}
               </p>
             ) : null}
           </div>
@@ -156,7 +161,7 @@ const Notification = () => {
           ) : items.length === 0 ? (
             <EmptyBox
               title={t("No notifications yet")}
-              body={t("Orders, contribution requests and replies to your proposals will show up here.")}
+              body={t("When someone buys from you, proposes a contribution or answers yours, you’ll see it here.")}
               action={
                 <Link href="/">
                   <a className="text-[14px] font-semibold text-ifr-text-primary">{t("Go to home page")}</a>
@@ -165,8 +170,12 @@ const Notification = () => {
             />
           ) : sections.length === 0 ? (
             <EmptyBox
-              title={filter === "todo" ? t("Nothing to do") : t("Nothing here")}
-              body={filter === "todo" ? t("Everything that needed you is handled.") : undefined}
+              title={filter === "todo" ? t("Nothing to do") : t("Nothing here yet")}
+              body={
+                filter === "todo"
+                  ? t("Orders to fulfil, returns to answer and proposals to review will show up here.")
+                  : undefined
+              }
             />
           ) : (
             <div className="flex flex-col gap-6">
@@ -178,19 +187,14 @@ const Notification = () => {
                 >
                   <h2
                     id={`notification-group-${group}`}
-                    className="m-0 mb-2 text-[12px] uppercase tracking-[0.08em] text-ifr-text-secondary"
+                    className="m-0 mb-2 text-[15px] text-ifr-text-primary"
                     style={{ fontWeight: 600 }}
                   >
                     {groupLabel[group]}
                   </h2>
                   <ul className="m-0 p-0 list-none bg-ifr-surface border border-ifr rounded-[var(--ifr-radius-md)] overflow-hidden">
                     {rows.map(item => (
-                      <NotificationRow
-                        key={item.id}
-                        item={item}
-                        showTodo={group !== "todo"}
-                        onRead={id => markRead([id])}
-                      />
+                      <NotificationRow key={item.id} item={item} now={now} onRead={id => markRead([id])} />
                     ))}
                   </ul>
                 </section>

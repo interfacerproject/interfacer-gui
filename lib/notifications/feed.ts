@@ -11,7 +11,7 @@
 // page translates them.
 
 import dayjs from "../dayjs";
-import { eur, eurCents, saleStep } from "../market/format";
+import { eur, eurCents, SaleStep, saleStep } from "../market/format";
 import { isMarketSubject, MarketNoticeMessage, MarketSubject, marketNoticeLink, toSeller } from "../market/notify";
 import type { SellerOrder } from "../market/types";
 import { AddedAsContributorNotification, MessageSubject, ProposalNotification } from "./types";
@@ -36,6 +36,21 @@ export interface FeedStatus {
   sales?: { orders: Record<string, SellerOrder>; requested: Set<string> };
 }
 
+// What the row's badge shows: the kind of event, independent of wording.
+export type NoticeKind =
+  | "order"
+  | "build"
+  | "delivered"
+  | "return"
+  | "cancel"
+  | "refund"
+  | "proposal"
+  | "accepted"
+  | "declined"
+  | "cited"
+  | "added"
+  | "withdrawn";
+
 export interface FeedItem {
   id: number;
   unread: boolean;
@@ -43,18 +58,24 @@ export interface FeedItem {
   at: Date;
   category: FeedCategory;
   subject: string;
+  kind: NoticeKind;
   actorId: string;
   actorName: string;
-  /** i18n key: what the actor did, between the actor and the object. */
-  verb: string;
+  /**
+   * i18n key of the whole sentence, with {{actor}}, {{object}} and
+   * {{amount}} placeholders, so each language can order the words.
+   */
+  sentence: string;
   /** Empty name: the row shows "a project". */
   object: { name: string; href?: string };
   /** Amount, already formatted. */
   amount?: string;
+  /** i18n key: one line on what to do next, only while there is something to do. */
+  hint?: string;
   /** Text the actor wrote (contribution requests), Markdown. */
   quote?: string;
-  /** i18n key of a short outcome, e.g. "Accepted" on a decided request. */
-  outcome?: string;
+  /** How it ended, once handled (i18n key). */
+  outcome?: { label: string; tone: "positive" | "neutral" };
   action: { label: string; href: string };
   testid: string;
 }
@@ -80,15 +101,18 @@ function contributionItem(m: InboxMessage, status: FeedStatus): FeedItem | null 
     return {
       ...base,
       todo: false,
+      kind: "added",
       actorName: str(p.projectOwnerName) || str(p.ownerName),
-      verb: "added you as a contributor to",
+      sentence: "{{actor}} added you as a contributor to {{object}}",
       object: { name, href: id ? `/project/${id}` : undefined },
-      action: { label: "Open the project", href: id ? `/project/${id}` : "/" },
+      hint: "You're now listed among its contributors.",
+      action: { label: "Open project", href: id ? `/project/${id}` : "/" },
     };
   }
   const p = (m.content.message || {}) as ProposalNotification;
   const objectId = str(p.originalResourceID);
   const object = { name: str(p.originalResourceName) || objectId, href: objectId ? `/project/${objectId}` : undefined };
+  const proposal = `/proposal/${p.proposalID}`;
   switch (subject) {
     case MessageSubject.CONTRIBUTION_REQUEST: {
       const state = status.proposals?.[p.proposalID];
@@ -96,52 +120,110 @@ function contributionItem(m: InboxMessage, status: FeedStatus): FeedItem | null 
       return {
         ...base,
         todo,
+        kind: "proposal",
         actorName: str(p.proposerName),
-        verb: "wants to contribute to",
+        sentence: "{{actor}} proposed a contribution to {{object}}",
         object,
         quote: str(p.text) || undefined,
-        outcome: state === "ACCEPTED" ? "Accepted" : state === "REFUSED" ? "Rejected" : undefined,
-        action: { label: todo ? "Decide" : "Open the proposal", href: `/proposal/${p.proposalID}` },
+        hint: todo ? "Accept it to add their work to your project, or decline it." : undefined,
+        outcome:
+          state === "ACCEPTED"
+            ? { label: "Accepted", tone: "positive" }
+            : state === "REFUSED"
+            ? { label: "Declined", tone: "neutral" }
+            : undefined,
+        action: { label: todo ? "Review proposal" : "Open proposal", href: proposal },
       };
     }
     case MessageSubject.CONTRIBUTION_ACCEPTED:
-    case MessageSubject.CONTRIBUTION_REJECTED: {
-      const accepted = subject === MessageSubject.CONTRIBUTION_ACCEPTED;
       return {
         ...base,
         todo: false,
+        kind: "accepted",
         actorName: str(p.ownerName) || str(p.proposerName),
-        verb: accepted ? "accepted your contribution" : "declined your contribution",
+        sentence: "{{actor}} accepted your contribution {{object}}",
         object,
-        action: { label: "Open the proposal", href: `/proposal/${p.proposalID}` },
+        action: { label: "Open proposal", href: proposal },
       };
-    }
+    case MessageSubject.CONTRIBUTION_REJECTED:
+      return {
+        ...base,
+        todo: false,
+        kind: "declined",
+        actorName: str(p.ownerName) || str(p.proposerName),
+        sentence: "{{actor}} declined your contribution {{object}}",
+        object,
+        hint: "You can improve it and propose it again.",
+        action: { label: "Open proposal", href: proposal },
+      };
     case MessageSubject.PROJECT_CITED:
       // proposalID is the id of the project that included the receiver's one.
       return {
         ...base,
         todo: false,
+        kind: "cited",
         actorName: str(p.proposerName),
-        verb: "included your project",
+        sentence: "{{actor}} included {{object}} in one of their projects",
         object,
-        action: { label: "See where", href: p.proposalID ? `/project/${p.proposalID}` : object.href || "/" },
+        action: { label: "See their project", href: p.proposalID ? `/project/${p.proposalID}` : object.href || "/" },
       };
   }
   return null;
 }
 
-function marketVerb(subject: MarketSubject, msg: MarketNoticeMessage): string {
-  if (subject === MarketSubject.AFTERSALE) {
+type MarketCopy = { kind: NoticeKind; sentence: string; hint?: string };
+
+function marketCopy(subject: MarketSubject, msg: MarketNoticeMessage, amount: boolean): MarketCopy {
+  const build = msg.kind === "build";
+  if (subject === MarketSubject.NEW_ORDER) {
+    const sentence = build
+      ? amount
+        ? "{{actor}} ordered a build of {{object}} for {{amount}}"
+        : "{{actor}} ordered a build of {{object}}"
+      : amount
+      ? "{{actor}} bought {{object}} for {{amount}}"
+      : "{{actor}} bought {{object}}";
     return {
-      requested: msg.caseKind === "return" ? "asks to return" : "asks to cancel the order of",
-      withdrawn: "withdrew their request on",
-      accepted: msg.caseKind === "return" ? "accepted your return of" : "cancelled your order of",
-      rejected: "declined your request on",
-      refunded: "refunded you for",
-    }[msg.event ?? "requested"];
+      kind: build ? "build" : "order",
+      sentence,
+      hint: build
+        ? "Build it and hand it over, then sign the record in Selling."
+        : "Hand it over, then sign the record in Selling.",
+    };
   }
-  if (subject === MarketSubject.NEW_ORDER) return msg.kind === "build" ? "ordered a build of" : "bought";
-  return msg.kind === "build" ? "built your order of" : "delivered your order of";
+  if (subject === MarketSubject.ORDER_FULFILLED)
+    return {
+      kind: "delivered",
+      sentence: build ? "{{actor}} built and handed over {{object}}" : "{{actor}} handed over {{object}}",
+    };
+  const ret = msg.caseKind === "return";
+  switch (msg.event) {
+    case "withdrawn":
+      return { kind: "withdrawn", sentence: "{{actor}} withdrew their request on {{object}}" };
+    case "accepted":
+      return ret
+        ? { kind: "return", sentence: "{{actor}} accepted your return of {{object}}" }
+        : { kind: "cancel", sentence: "{{actor}} cancelled your order of {{object}}" };
+    case "rejected":
+      return { kind: "declined", sentence: "{{actor}} declined your request on {{object}}" };
+    case "refunded":
+      return {
+        kind: "refund",
+        sentence: amount ? "{{actor}} refunded you {{amount}} for {{object}}" : "{{actor}} refunded you for {{object}}",
+      };
+    default:
+      return ret
+        ? {
+            kind: "return",
+            sentence: "{{actor}} wants to return {{object}}",
+            hint: "Accept or decline the return in Selling.",
+          }
+        : {
+            kind: "cancel",
+            sentence: "{{actor}} wants to cancel their order of {{object}}",
+            hint: "Accept or decline the cancellation in Selling.",
+          };
+  }
 }
 
 function marketItem(m: InboxMessage, status: FeedStatus): FeedItem {
@@ -150,20 +232,29 @@ function marketItem(m: InboxMessage, status: FeedStatus): FeedItem {
   const aftersale = subject === MarketSubject.AFTERSALE;
   const newOrder = subject === MarketSubject.NEW_ORDER;
   const forSeller = toSeller(subject, msg);
+  const actionable = newOrder || (aftersale && msg.event === "requested");
   let todo = false;
-  if (newOrder || (aftersale && msg.event === "requested")) {
+  let handled: SaleStep | "answered" | undefined;
+  if (actionable) {
     if (!status.sales) todo = !m.read;
     else if (newOrder) {
       const order = status.sales.orders[msg.orderId];
-      todo = !!order && !["done", "canceled"].includes(saleStep(order));
-    } else todo = status.sales.requested.has(msg.orderId);
+      const step = order ? saleStep(order) : undefined;
+      todo = !!step && step !== "done" && step !== "canceled";
+      if (step === "done" || step === "canceled") handled = step;
+    } else {
+      todo = status.sales.requested.has(msg.orderId);
+      if (!todo) handled = "answered";
+    }
   }
   const amount =
-    aftersale && typeof msg.amountCents === "number"
+    // Only refunds and new orders name an amount in their sentence.
+    aftersale && msg.event === "refunded" && typeof msg.amountCents === "number"
       ? eurCents(msg.amountCents)
       : newOrder && typeof msg.totalEur === "number"
       ? eur(msg.totalEur)
       : undefined;
+  const copy = marketCopy(subject, msg, !!amount);
   return {
     id: m.id,
     unread: !m.read,
@@ -171,13 +262,29 @@ function marketItem(m: InboxMessage, status: FeedStatus): FeedItem {
     at: new Date(m.content.data),
     category: "marketplace",
     subject,
+    kind: copy.kind,
     actorId: m.sender,
     actorName: str(aftersale ? msg.actorName : newOrder ? msg.buyerName : msg.sellerName),
-    verb: marketVerb(subject, msg),
+    sentence: copy.sentence,
     object: { name: str(msg.itemName) },
     amount,
+    hint: todo ? copy.hint : undefined,
+    outcome:
+      handled === "done"
+        ? { label: "Fulfilled", tone: "positive" }
+        : handled === "canceled"
+        ? { label: "Cancelled", tone: "neutral" }
+        : handled === "answered"
+        ? { label: "Answered", tone: "neutral" }
+        : undefined,
     action: {
-      label: forSeller ? (todo ? "Go to Selling" : "Open Selling") : "See your order",
+      label: forSeller
+        ? todo
+          ? aftersale
+            ? "Answer in Selling"
+            : "Fulfil in Selling"
+          : "Open Selling"
+        : "See order",
       href: marketNoticeLink(subject, msg),
     },
     // Kept from the old view: the marketplace e2e tests find notices by it.
