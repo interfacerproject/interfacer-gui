@@ -31,6 +31,7 @@ import { serverSideTranslations } from "next-i18next/serverSideTranslations";
 import Link from "next/link";
 import { useRouter } from "next/router";
 import MdParser from "../../lib/MdParser";
+import { safeExternalUrl } from "../../lib/safeUrl";
 
 const Proposal = () => {
   const router = useRouter();
@@ -91,7 +92,11 @@ const Proposal = () => {
                     {t("Go to project")}
                   </Button>
                 </div>
-                <Button onClick={() => router.push(contributionProject!.repo!)}>{t("External data")}</Button>
+                {safeExternalUrl(contributionProject?.repo) && (
+                  <Button url={safeExternalUrl(contributionProject?.repo)} external>
+                    {t("External data")}
+                  </Button>
+                )}
               </Stack>
             </div>
           </Stack>
