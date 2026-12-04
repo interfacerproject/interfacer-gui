@@ -212,6 +212,35 @@ test("a rejected accept shows the structured error, skips follow-ups and refetch
   assert.equal(refetches, 1);
 });
 
+test("a sold-out origin is explained with what to do; the proposal stays actionable (#975)", async () => {
+  reset();
+  accept = async () => {
+    throw new GraphQLRequestError([
+      {
+        message: "the resource has no units on hand to take the contribution",
+        extensions: { code: "CONFLICT", reason: "origin_not_on_hand" },
+      },
+    ]);
+  };
+  const r = await render();
+  await act(async () => button(r, "Accept contribution").props.onClick());
+  assert.match(text(r), /no units on hand, so it can't take the contribution yet\. Add units in Start selling/);
+  assert.doesNotMatch(text(r), /requestErrors\.conflict/);
+  assert.equal(refetches, 1);
+});
+
+test("an already decided proposal says so", async () => {
+  reset();
+  accept = async () => {
+    throw new GraphQLRequestError([
+      { message: "proposal is not pending", extensions: { code: "CONFLICT", reason: "proposal_not_pending" } },
+    ]);
+  };
+  const r = await render();
+  await act(async () => button(r, "Accept contribution").props.onClick());
+  assert.match(text(r), /This proposal was already accepted or rejected\./);
+});
+
 test("a failed follow-up after a confirmed accept is a warning; accept is not repeated", async () => {
   reset();
   walletFails = true;
