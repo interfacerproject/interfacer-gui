@@ -225,3 +225,25 @@ export function orderStage(order: Order, receipt: Receipt | null | undefined): O
 export function orderNumber(order: Order): string {
   return order.display_id != null ? `#${order.display_id}` : order.id.slice(-6).toUpperCase();
 }
+
+// The owner's resources with one on-hand count replaced (after adding units).
+export function withOnhand<T extends { id: string; onhandQuantity?: { hasNumericalValue: number | string } | null }>(
+  list: T[],
+  id: string,
+  onhand: number
+): T[] {
+  return list.map(r => (r.id === id ? { ...r, onhandQuantity: { hasNumericalValue: onhand } } : r));
+}
+
+// Zenflows' refusals of new units of a product, in the seller's words.
+export function addUnitsRefusal(error: unknown, t: (k: string, o?: Record<string, unknown>) => string): string {
+  const messages = [
+    ...((error as { graphQLErrors?: Array<{ message?: string }> })?.graphQLErrors ?? []).map(e => e.message ?? ""),
+    error instanceof Error ? error.message : String(error),
+  ];
+  const all = messages.join(" ");
+  if (/ownership/.test(all)) return t("You no longer hold this product in Interfacer.");
+  if (/contained|container/.test(all))
+    return t("Units can't be added to a product that contains other resources or is contained in one.");
+  return t("Could not add units: {{reason}}", { reason: messages.filter(Boolean)[0] ?? "" });
+}

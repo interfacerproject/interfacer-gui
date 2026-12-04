@@ -73,3 +73,22 @@ export async function manufacturableStep(
   if (controller !== userId) return { name, skipped: "notController" };
   return { name, run: () => client.resources.updateClassifiedAs(designId, tags) };
 }
+
+// The most units a product starts with (medusa MAX_AVAILABLE: one listing can
+// never offer more).
+export const MAX_PRODUCT_UNITS = 10_000;
+
+/**
+ * Units a new project is produced with: for a Product, the units its owner
+ * holds (empty = 1); other kinds are a single resource and keep the SDK's
+ * default. The form validates first, so a bad value here is a bug: thrown.
+ */
+export function productQuantity(projectType: string, units: string | undefined): number | undefined {
+  if (projectType !== "Product") return undefined;
+  const text = (units ?? "").trim();
+  if (!text) return 1;
+  const n = Number(text);
+  if (!Number.isInteger(n) || n < 1 || n > MAX_PRODUCT_UNITS)
+    throw new RangeError(`units must be a whole number from 1 to ${MAX_PRODUCT_UNITS}`);
+  return n;
+}
