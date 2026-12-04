@@ -5,7 +5,7 @@
 // DTEC catalogue header: dark hero with yellow eyebrow, square cards, entity
 // type chips, mono specs, fit chips and line drawings on a drafting grid.
 
-import { CSSProperties, ReactNode } from "react";
+import { Children, CSSProperties, KeyboardEvent, ReactNode } from "react";
 import { useTranslation } from "next-i18next";
 import type { FitCheck } from "lib/market/format";
 import { initials } from "lib/market/format";
@@ -35,7 +35,7 @@ export function MarketHero({
 }) {
   return (
     <section className="bg-ifr-dark text-ifr-text-inverse">
-      <div className="max-w-[1280px] mx-auto px-4 md:px-10 pt-8 md:pt-11">
+      <div className={`${MARKET_CONTAINER} pt-8 md:pt-11`}>
         <p
           className="m-0 uppercase text-ifr-yellow text-[15px] leading-[24px] tracking-[0.08em]"
           style={{ fontFamily: "var(--ifr-font-heading)", fontWeight: 500 }}
@@ -59,8 +59,49 @@ export function MarketHero({
   );
 }
 
-// Big two-path switch that sits on the hero's bottom edge; the active tab takes
-// the page background so it reads as a folder tab opening onto the results.
+// Hero and page body share this container, so the tab row and the panel it
+// opens have the same edges.
+export const MARKET_CONTAINER = "max-w-[1280px] mx-auto px-4 md:px-10";
+
+// The row of path tabs on the hero's bottom edge: an equal-width grid that
+// spans the panel below. Arrow keys, Home and End move between tabs.
+export function PathTabs({ label, children }: { label: string; children: ReactNode }) {
+  const count = Children.toArray(children).filter(Boolean).length;
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    const tabs = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
+    const current = tabs.indexOf(document.activeElement as HTMLButtonElement);
+    if (current < 0) return;
+    const next =
+      event.key === "ArrowRight"
+        ? (current + 1) % tabs.length
+        : event.key === "ArrowLeft"
+        ? (current - 1 + tabs.length) % tabs.length
+        : event.key === "Home"
+        ? 0
+        : event.key === "End"
+        ? tabs.length - 1
+        : -1;
+    if (next < 0) return;
+    event.preventDefault();
+    tabs[next].focus();
+    tabs[next].click();
+  };
+  return (
+    <div
+      role="tablist"
+      aria-label={label}
+      onKeyDown={onKeyDown}
+      className="grid gap-1.5 md:gap-2"
+      style={{ gridTemplateColumns: `repeat(${count}, minmax(0, 1fr))` }}
+    >
+      {children}
+    </div>
+  );
+}
+
+// One path in PathTabs. The active tab takes the page background so it reads
+// as a folder tab opening onto the panel. On small screens it is compact:
+// icon, title and count, no subtitle.
 export function PathTab({
   active,
   onClick,
@@ -69,6 +110,7 @@ export function PathTab({
   count,
   icon,
   testid,
+  panelId,
 }: {
   active: boolean;
   onClick: () => void;
@@ -77,34 +119,59 @@ export function PathTab({
   count?: number;
   icon: ReactNode;
   testid?: string;
+  panelId?: string;
 }) {
   return (
     <button
       type="button"
+      role="tab"
+      id={testid ? `${testid}-tab` : undefined}
+      aria-selected={active}
+      aria-controls={panelId}
+      tabIndex={active ? 0 : -1}
       onClick={onClick}
-      aria-pressed={active}
       data-testid={testid}
-      className="text-left flex flex-col gap-1 px-5 pt-4 pb-5 min-w-0 flex-[0_1_360px] border border-b-0 transition-colors"
+      className="text-left flex flex-col gap-1 px-2.5 pt-2.5 pb-3 md:px-5 md:pt-4 md:pb-5 min-w-0 border border-b-0 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-ifr-yellow"
       style={{
         background: active ? "var(--ifr-bg-profile)" : "transparent",
         color: active ? "var(--ifr-text-primary)" : "var(--ifr-text-inverse)",
         borderColor: active ? "var(--ifr-bg-profile)" : "var(--ifr-border-on-dark)",
       }}
     >
-      <span className="flex items-center gap-2.5 text-[19px]" style={heading}>
-        {icon}
-        {title}
+      <span className="flex flex-col items-start gap-1 md:flex-row md:items-center md:gap-2.5 min-w-0">
+        <span className="flex items-center gap-2">
+          {icon}
+          {count !== undefined ? (
+            <span
+              className="md:hidden px-1.5 text-[12px] leading-[18px] font-medium"
+              style={{
+                ...mono,
+                background: active ? "var(--ifr-bg-page)" : "var(--ifr-border-on-dark)",
+                color: active ? "var(--ifr-text-secondary)" : "var(--ifr-text-inverse)",
+              }}
+            >
+              {count}
+            </span>
+          ) : null}
+        </span>
+        <span className="text-[14px] leading-[18px] md:text-[19px] md:leading-[26px] min-w-0" style={heading}>
+          {title}
+        </span>
         {count !== undefined ? (
           <span
-            className="ml-auto text-[13px] font-medium"
-            style={{ ...mono, color: active ? "var(--ifr-text-secondary)" : "var(--ifr-text-inverse-secondary)" }}
+            className="hidden md:inline-block px-1.5 text-[12px] leading-[18px] font-medium"
+            style={{
+              ...mono,
+              background: active ? "var(--ifr-bg-page)" : "var(--ifr-border-on-dark)",
+              color: active ? "var(--ifr-text-secondary)" : "var(--ifr-text-inverse)",
+            }}
           >
             {count}
           </span>
         ) : null}
       </span>
       <span
-        className="text-[14px]"
+        className="hidden md:block text-[14px]"
         style={{ color: active ? "var(--ifr-text-secondary)" : "var(--ifr-text-inverse-secondary)" }}
       >
         {subtitle}
