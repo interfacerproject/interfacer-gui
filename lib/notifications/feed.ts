@@ -32,6 +32,8 @@ export type FeedGroup = "todo" | "today" | "week" | "earlier";
 export interface FeedStatus {
   /** proposal id → PENDING | ACCEPTED | REFUSED */
   proposals?: Record<string, string>;
+  /** resource id → name, for messages sent without the project's name (older GUIs put its id there). */
+  names?: Record<string, string>;
   /** The receiver's sales, when they sell: orders by id, and the ids of orders with a request awaiting an answer. */
   sales?: { orders: Record<string, SellerOrder>; requested: Set<string> };
 }
@@ -82,6 +84,16 @@ export interface FeedItem {
 
 const str = (v: unknown) => (typeof v === "string" ? v : "");
 
+// Older GUIs sent the project's id where its name goes, or nothing. Such a
+// name is looked up (status.names); until then, or if that fails, the row
+// says "a project" rather than showing an id.
+const nameMissing = (name: unknown, id: string) => !str(name).trim() || str(name) === id;
+
+function objectName(name: unknown, id: string, status: FeedStatus): string {
+  if (!nameMissing(name, id)) return str(name);
+  return (id && status.names?.[id]) || "";
+}
+
 function contributionItem(m: InboxMessage, status: FeedStatus): FeedItem | null {
   const subject = m.content.subject;
   const base = {
@@ -96,8 +108,7 @@ function contributionItem(m: InboxMessage, status: FeedStatus): FeedItem | null 
   if (subject === MessageSubject.ADDED_AS_CONTRIBUTOR) {
     const p = (m.content.message || {}) as AddedAsContributorNotification;
     const id = str(p.resourceID);
-    // Older notices carried the project id as its name: show none (the row says "a project").
-    const name = p.resourceName && p.resourceName !== id ? p.resourceName : "";
+    const name = objectName(p.resourceName, id, status);
     return {
       ...base,
       todo: false,
@@ -111,7 +122,10 @@ function contributionItem(m: InboxMessage, status: FeedStatus): FeedItem | null 
   }
   const p = (m.content.message || {}) as ProposalNotification;
   const objectId = str(p.originalResourceID);
-  const object = { name: str(p.originalResourceName) || objectId, href: objectId ? `/project/${objectId}` : undefined };
+  const object = {
+    name: objectName(p.originalResourceName, objectId, status),
+    href: objectId ? `/project/${objectId}` : undefined,
+  };
   const proposal = `/proposal/${p.proposalID}`;
   switch (subject) {
     case MessageSubject.CONTRIBUTION_REQUEST: {
@@ -343,6 +357,23 @@ export function feedCounts(items: FeedItem[]): Record<FeedFilter, number> & { un
     contributions: items.filter(i => i.category === "contributions").length,
     unread: items.filter(i => i.unread).length,
   };
+}
+
+/** Ids of projects whose name the messages lack (or carry as their id). */
+export function missingNameIds(messages: InboxMessage[]): string[] {
+  const ids = new Set<string>();
+  for (const m of messages) {
+    const subject = m?.content?.subject;
+    const p = m?.content?.message || {};
+    if (subject === MessageSubject.ADDED_AS_CONTRIBUTOR) {
+      const id = str(p.resourceID);
+      if (id && nameMissing(p.resourceName, id)) ids.add(id);
+    } else if (subject && !isMarketSubject(subject)) {
+      const id = str(p.originalResourceID);
+      if (id && nameMissing(p.originalResourceName, id)) ids.add(id);
+    }
+  }
+  return Array.from(ids);
 }
 
 /** Proposal ids the feed needs a status for. */

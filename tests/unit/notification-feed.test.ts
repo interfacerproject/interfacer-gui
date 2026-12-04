@@ -7,6 +7,7 @@ import {
   feedCounts,
   groupFeed,
   InboxMessage,
+  missingNameIds,
   needsSales,
   pendingProposalIds,
 } from "../../lib/notifications/feed";
@@ -326,4 +327,32 @@ test("times are short and localized, then a date", () => {
   assert.equal(timeAgo(at(60 * 24 * 3), NOW, "en"), "3 days ago");
   assert.equal(timeAgo(at(60 * 24 * 10), NOW, "en"), "Nov 24");
   assert.equal(timeAgo(new Date("2025-03-03T10:00:00Z"), NOW, "it"), "3 mar 2025");
+});
+
+test("a project name sent as its id (older GUIs) is looked up, never shown as an id", () => {
+  const ID = "06H3ZK0M3VJ6ZQ8X2Y7W5T4R1P";
+  const cited = msg(
+    MessageSubject.PROJECT_CITED,
+    { proposalID: "citing", originalResourceID: ID, originalResourceName: ID, proposerName: "Carla" },
+    1
+  );
+  const added = msg(
+    MessageSubject.ADDED_AS_CONTRIBUTOR,
+    { resourceID: "T", resourceName: "T", projectOwnerName: "Olga", text: "" },
+    2
+  );
+  const named = request("p", 3);
+  assert.deepEqual(missingNameIds([cited, added, named, newOrder("o", 1)]).sort(), [ID, "T"].sort());
+  // Before the lookup (or if it fails): no name, the row says "a project".
+  assert.deepEqual(
+    buildFeed([cited, added]).map(i => i.object.name),
+    ["", ""]
+  );
+  // After it: the real names.
+  assert.deepEqual(
+    buildFeed([cited, added], { names: { [ID]: "Cable clip", T: "Garden table" } }).map(i => i.object.name),
+    ["Cable clip", "Garden table"]
+  );
+  // A real name is kept as sent.
+  assert.equal(buildFeed([named], { names: { lamp: "Other" } })[0].object.name, "Lamp");
 });

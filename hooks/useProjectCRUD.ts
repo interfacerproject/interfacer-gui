@@ -86,7 +86,8 @@ export const useProjectCRUD = () => {
       if (citedProject?.primaryAccountable?.id && citedProject.primaryAccountable.id !== user!.ulid) {
         const message: ProposalNotification = {
           originalResourceID: citedProject.id,
-          originalResourceName: citedProject.name || citedProject.id,
+          // Never the id: the receiver's feed looks the name up when it is missing.
+          originalResourceName: citedProject.name || "",
           proposalID: newProjectId,
           ownerName: user!.name,
           proposerName: user!.name,
