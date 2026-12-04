@@ -57,6 +57,8 @@ jobs:
         run: pnpm test:signup
       - name: Test user content rendering (Markdown, links)
         run: pnpm test:content
+      - name: Test notification feed (Markdown, links)
+        run: pnpm test:notifications
       - name: Write local env file
         run: cp .env.example .env.local
       - run: pnpm build

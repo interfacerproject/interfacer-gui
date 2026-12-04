@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Copyright (C) 2022-2023 Dyne.org foundation <foundation@dyne.org>.
+// Copyright (C) 2022-2026 Dyne.org foundation <foundation@dyne.org>.
 //
 // This program is free software: you can redistribute it and/or modify
 // it under the terms of the GNU Affero General Public License as
@@ -14,220 +14,209 @@
 // You should have received a copy of the GNU Affero General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-import { Button, Spinner, Text } from "@bbtgnn/polaris-interfacer";
-import { BellIcon } from "@heroicons/react/outline";
-import classNames from "classnames";
+// Notifications (#981): one feed, newest first, with what still needs the
+// person's action on top; filters for to do, marketplace and contributions.
+
+import { Spinner } from "@bbtgnn/polaris-interfacer";
+import NotificationRow from "components/notifications/NotificationRow";
+import { useAuth } from "hooks/useAuth";
+import { useInBoxContext } from "hooks/useInBox";
+import useNotificationStatus from "hooks/useNotificationStatus";
+import { buildFeed, feedCounts, FeedFilter, FeedGroup, groupFeed, InboxMessage } from "lib/notifications/feed";
 import { useTranslation } from "next-i18next";
 import { serverSideTranslations } from "next-i18next/serverSideTranslations";
 import Link from "next/link";
-import { useMemo } from "react";
-import ContributionMessage from "../components/ContributionMessage";
-import MarketMessage from "../components/market/MarketMessage";
-import { isMarketSubject } from "../lib/market/notify";
-import { useInBoxContext } from "../hooks/useInBox";
+import { useMemo, useState } from "react";
 
-export enum ProposalType {
-  HARDWARE_IMPROVEMENT = "Hardware Improvement",
-  SOFTWARE_IMPROVEMENT = "Software Improvement",
-  DOCUMENTATION_IMPROVEMENT = "Documentation Improvement",
-  OTHER = "Other",
-}
-
-export enum MessageSubject {
-  CONTRIBUTION_REQUEST = "contributionRequest",
-  CONTRIBUTION_ACCEPTED = "contributionAccepted",
-  CONTRIBUTION_REJECTED = "contributionRejected",
-  ADDED_AS_CONTRIBUTOR = "addedAsContributor",
-  PROJECT_CITED = "Project cited",
-}
-
-export interface ProposalNotification {
-  proposalID: string;
-  text?: string;
-  type?: ProposalType;
-  originalResourceName: string;
-  originalResourceID: string;
-  proposerName: string;
-  ownerName?: string;
-}
-
-export interface AddedAsContributorNotification {
-  projectOwnerId: string;
-  text: string;
-  resourceName: string;
-  resourceID: string;
-  ownerName?: string;
-  projectOwnerName?: string;
-}
-
-export enum MessageGroup {
-  CONTRIBUTION_REQUESTS = "contributionRequests",
-  CONTRIBUTION_RESPONSES = "contributionResponses",
-  CITATIONS = "citations",
-  ADDED_AS_CONTRIBUTOR = "addedAsContributor",
-  MARKETPLACE = "marketplace",
-}
+const FILTERS: FeedFilter[] = ["all", "todo", "marketplace", "contributions"];
 
 const Notification = () => {
   const { t } = useTranslation("notificationProps");
-  const { messages, isLoading, error, setReadedMessage } = useInBoxContext();
+  const { client } = useAuth();
+  const { messages, isLoading, error, mutateMessages } = useInBoxContext();
+  const inbox = messages as InboxMessage[];
+  const status = useNotificationStatus(inbox);
+  const items = useMemo(() => buildFeed(inbox, status), [inbox, status]);
+  const counts = feedCounts(items);
+  const [filter, setFilter] = useState<FeedFilter>("all");
+  const [marking, setMarking] = useState(false);
+  const sections = groupFeed(items, filter);
 
-  /* Message grouping */
-
-  type Message = (typeof messages)[number];
-
-  const groupedMessages: Record<MessageGroup, Array<Message>> = useMemo(() => {
-    const group: Record<MessageGroup, Array<Message>> = {
-      [MessageGroup.CONTRIBUTION_REQUESTS]: [],
-      [MessageGroup.CONTRIBUTION_RESPONSES]: [],
-      [MessageGroup.CITATIONS]: [],
-      [MessageGroup.ADDED_AS_CONTRIBUTOR]: [],
-      [MessageGroup.MARKETPLACE]: [],
-    };
-    if (isLoading || error) return group;
-    for (const m of messages) {
-      if (m.content.subject === MessageSubject.CONTRIBUTION_REQUEST) {
-        group.contributionRequests.push(m);
-      } else if (
-        m.content.subject === MessageSubject.CONTRIBUTION_ACCEPTED ||
-        m.content.subject === MessageSubject.CONTRIBUTION_REJECTED
-      ) {
-        group.contributionResponses.push(m);
-      } else if (m.content.subject === MessageSubject.PROJECT_CITED) {
-        group.citations.push(m);
-      } else if (m.content.subject === MessageSubject.ADDED_AS_CONTRIBUTOR) {
-        group.addedAsContributor.push(m);
-      } else if (isMarketSubject(m.content.subject)) {
-        group.marketplace.push(m);
-      }
-    }
-    return group;
-  }, [messages, isLoading, error]);
-
-  const groupsLabels: Record<MessageGroup, string> = {
-    [MessageGroup.CONTRIBUTION_REQUESTS]: t("Contribution Requests"),
-    [MessageGroup.CONTRIBUTION_RESPONSES]: t("Contribution Responses"),
-    [MessageGroup.CITATIONS]: t("Included"),
-    [MessageGroup.ADDED_AS_CONTRIBUTOR]: t("Added as contributor"),
-    [MessageGroup.MARKETPLACE]: t("Marketplace"),
+  const filterLabel: Record<FeedFilter, string> = {
+    all: t("All"),
+    todo: t("To do"),
+    marketplace: t("Marketplace"),
+    contributions: t("Contributions"),
+  };
+  const groupLabel: Record<FeedGroup, string> = {
+    todo: t("To do"),
+    today: t("Today"),
+    week: t("This week"),
+    earlier: t("Earlier"),
   };
 
-  /* Loading state */
-
-  if (isLoading) {
-    return (
-      <div className="flex flex-col items-center justify-center h-[90vh] space-y-4 text-gray-500">
-        <Spinner />
-        <Text as="p" variant="bodyLg">
-          {t("Loading notifications...")}
-        </Text>
-      </div>
-    );
-  }
-
-  /* Error state */
-
-  if (error) {
-    return (
-      <div className="flex flex-col items-center justify-center h-[90vh] space-y-4 text-gray-500">
-        <BellIcon className="w-8 h-8" />
-        <Text as="p" variant="bodyLg">
-          {t("Failed to load notifications")}
-        </Text>
-        <Button onClick={() => window.location.reload()}>{t("Retry")}</Button>
-      </div>
-    );
-  }
-
-  /* Empty state */
-
-  if (messages.length === 0) {
-    return (
-      <div className="flex flex-col items-center justify-center h-[90vh] space-y-2 text-gray-500">
-        <BellIcon className="w-5 h-5" />
-        <Text as="p" variant="bodyLg">
-          {t("No notifications at the moment :)")}
-        </Text>
-        <Link href="/">
-          <Button plain>{t("Go to home page")}</Button>
-        </Link>
-      </div>
-    );
-  }
-
-  /* Main render */
-
-  const nonEmptyGroups = Object.entries(groupedMessages).filter(([, group]) => group.length > 0);
-  const unreadCount = messages.filter((m: any) => !m.read).length;
-
-  const handleMarkAllRead = async () => {
-    for (const m of messages as any[]) {
-      if (!m.read) await setReadedMessage(m.id);
+  const markRead = async (ids: number[]) => {
+    if (!client || !ids.length) return;
+    // The inbox marks one message per call: send them together, refresh once.
+    await Promise.allSettled(ids.map(id => client.inbox.markRead(id)));
+    mutateMessages();
+  };
+  const markAll = async () => {
+    setMarking(true);
+    try {
+      await markRead(items.filter(i => i.unread).map(i => i.id));
+    } finally {
+      setMarking(false);
     }
   };
 
   return (
-    <div className="flex flex-col lg:flex-row flex-wrap mx-auto lg:justify-center">
-      {/* Group jump-links: a horizontal strip above the feed on phones, a
-          sticky rail beside it once there is room. */}
-      <div className="flex flex-row lg:flex-col gap-2 lg:gap-0 overflow-x-auto lg:overflow-visible p-4 md:p-6 lg:space-y-1 lg:sticky lg:top-0 self-start z-40">
-        {nonEmptyGroups.map(([groupName, group]) => (
-          <Button key={groupName} url={`#${groupName}`}>
-            {/* @ts-ignore */}
-            {groupsLabels[groupName]}
-            {` (${group.length})`}
-          </Button>
-        ))}
-      </div>
-
-      <div className="w-full max-w-lg p-4 md:p-6 space-y-8">
-        {unreadCount > 0 && (
-          <div className="flex justify-end">
-            <Button onClick={handleMarkAllRead}>{`${t("Mark all as read")} (${unreadCount})`}</Button>
+    <div className="min-h-full bg-ifr-profile">
+      <div className="mx-auto w-full max-w-[880px] px-4 md:px-8 pt-6 md:pt-10 pb-16">
+        <header className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
+          <div className="min-w-0">
+            <h1
+              className="m-0 text-[28px] leading-[34px] md:text-[34px] md:leading-[40px] text-ifr-text-primary"
+              style={{ fontFamily: "var(--ifr-font-heading)", fontWeight: 700 }}
+            >
+              {t("Notifications")}
+            </h1>
+            {!isLoading && !error ? (
+              <p className="m-0 mt-1 text-[15px] text-ifr-text-secondary" data-testid="notification-summary">
+                {counts.unread ? t("{{count}} unread", { count: counts.unread }) : t("All read")}
+                {counts.todo ? ` · ${t("{{count}} to do", { count: counts.todo })}` : ""}
+              </p>
+            ) : null}
           </div>
-        )}
-        {nonEmptyGroups.map(([groupName, group]) => (
-          <div key={groupName}>
-            <Text id={groupName} as="h2" variant="headingMd">
-              {/* @ts-ignore */}
-              {groupsLabels[groupName]}
-              {` (${group.length})`}
-            </Text>
+          {counts.unread > 0 ? (
+            <button
+              type="button"
+              onClick={markAll}
+              disabled={marking}
+              className="h-9 px-3 text-[14px] font-semibold bg-ifr-surface border border-ifr rounded-[var(--ifr-radius-sm)] cursor-pointer disabled:opacity-60 disabled:cursor-wait"
+            >
+              {marking ? t("Marking…") : t("Mark all as read")}
+            </button>
+          ) : null}
+        </header>
 
-            <div className="mt-4 space-y-2">
-              {group.map((m: any) => {
-                // @ts-ignore
-                const isUnread = !m.read;
-                const classes = classNames("relative p-4 bg-white rounded-md", {
-                  "border-2 border-text-primary": isUnread,
-                  "border-1 border-border-subdued": !isUnread,
-                });
-                return (
-                  <div key={m.id} className={classes}>
-                    {isMarketSubject(m.content.subject) ? (
-                      <MarketMessage
-                        id={m.id}
-                        subject={m.content.subject}
-                        message={m.content.message}
-                        sender={m.sender}
-                        data={m.content.data}
-                      />
-                    ) : (
-                      <ContributionMessage message={m.content} sender={m.sender} data={m.content.data} id={m.id} />
-                    )}
-                    {isUnread && (
-                      <div className="absolute -top-2 -right-2 w-4 h-4 bg-text-primary border-2 border-white rounded-full shadow-md" />
-                    )}
-                  </div>
-                );
-              })}
+        {items.length > 0 ? (
+          <div
+            role="group"
+            aria-label={t("Show")}
+            className="mt-5 -mx-4 px-4 md:mx-0 md:px-0 flex gap-2 overflow-x-auto"
+            style={{ scrollbarWidth: "none" }}
+          >
+            {FILTERS.map(f => {
+              const on = f === filter;
+              return (
+                <button
+                  key={f}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => setFilter(f)}
+                  data-testid={`notification-filter-${f}`}
+                  className="shrink-0 inline-flex items-center gap-1.5 h-8 px-3 text-[14px] rounded-full border cursor-pointer whitespace-nowrap"
+                  style={{
+                    background: on ? "var(--ifr-text-primary)" : "var(--ifr-bg-surface)",
+                    color: on ? "var(--ifr-text-inverse)" : "var(--ifr-text-primary)",
+                    borderColor: on ? "var(--ifr-text-primary)" : "var(--ifr-border)",
+                    fontWeight: on ? 600 : 500,
+                  }}
+                >
+                  {filterLabel[f]}
+                  <span className="text-[12px]" style={{ opacity: 0.75 }}>
+                    {counts[f]}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        ) : null}
+
+        <div className="mt-5">
+          {isLoading ? (
+            <div className="flex items-center gap-3 py-16 justify-center text-ifr-text-secondary">
+              <Spinner size="small" />
+              {t("Loading notifications...")}
             </div>
-          </div>
-        ))}
+          ) : error ? (
+            <EmptyBox
+              title={t("Failed to load notifications")}
+              action={
+                <button
+                  type="button"
+                  onClick={() => mutateMessages()}
+                  className="h-9 px-3 text-[14px] font-semibold bg-ifr-surface border border-ifr rounded-[var(--ifr-radius-sm)] cursor-pointer"
+                >
+                  {t("Retry")}
+                </button>
+              }
+            />
+          ) : items.length === 0 ? (
+            <EmptyBox
+              title={t("No notifications yet")}
+              body={t("Orders, contribution requests and replies to your proposals will show up here.")}
+              action={
+                <Link href="/">
+                  <a className="text-[14px] font-semibold text-ifr-text-primary">{t("Go to home page")}</a>
+                </Link>
+              }
+            />
+          ) : sections.length === 0 ? (
+            <EmptyBox
+              title={filter === "todo" ? t("Nothing to do") : t("Nothing here")}
+              body={filter === "todo" ? t("Everything that needed you is handled.") : undefined}
+            />
+          ) : (
+            <div className="flex flex-col gap-6">
+              {sections.map(({ group, items: rows }) => (
+                <section
+                  key={group}
+                  aria-labelledby={`notification-group-${group}`}
+                  data-testid={`notification-group-${group}`}
+                >
+                  <h2
+                    id={`notification-group-${group}`}
+                    className="m-0 mb-2 text-[12px] uppercase tracking-[0.08em] text-ifr-text-secondary"
+                    style={{ fontWeight: 600 }}
+                  >
+                    {groupLabel[group]}
+                  </h2>
+                  <ul className="m-0 p-0 list-none bg-ifr-surface border border-ifr rounded-[var(--ifr-radius-md)] overflow-hidden">
+                    {rows.map(item => (
+                      <NotificationRow
+                        key={item.id}
+                        item={item}
+                        showTodo={group !== "todo"}
+                        onRead={id => markRead([id])}
+                      />
+                    ))}
+                  </ul>
+                </section>
+              ))}
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );
 };
+
+function EmptyBox({ title, body, action }: { title: string; body?: string; action?: React.ReactNode }) {
+  return (
+    <div className="flex flex-col items-start gap-2 px-5 py-8 bg-ifr-surface border border-ifr rounded-[var(--ifr-radius-md)]">
+      <p
+        className="m-0 text-[17px] text-ifr-text-primary"
+        style={{ fontFamily: "var(--ifr-font-heading)", fontWeight: 700 }}
+      >
+        {title}
+      </p>
+      {body ? <p className="m-0 text-[15px] text-ifr-text-secondary">{body}</p> : null}
+      {action}
+    </div>
+  );
+}
 
 export async function getServerSideProps({ locale }: any) {
   return {

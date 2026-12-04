@@ -92,7 +92,7 @@ loader._load = function (name, ...args) {
         },
       }),
     };
-  if (name === "pages/notification")
+  if (name === "lib/notifications/types")
     return { MessageSubject: { CONTRIBUTION_ACCEPTED: "accepted", CONTRIBUTION_REJECTED: "rejected" } };
   if (name === "@bbtgnn/polaris-interfacer")
     return {

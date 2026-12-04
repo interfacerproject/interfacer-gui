@@ -284,3 +284,18 @@ export function milestoneRefusal(reason: string, t: T): string {
     );
   return reason;
 }
+
+// Where a seller's order stands. "done" and "canceled" need nothing more from
+// the seller; the others are on their to-do list (Selling, notifications).
+export type SaleStep = "canceled" | "awaiting_payment" | "to_fulfil" | "to_sign" | "on_hold" | "done";
+
+export function saleStep(order: SellerOrder): SaleStep {
+  if (order.status === "canceled") return "canceled";
+  // Stripe products are paid (authorized) at order, charged at delivery.
+  if (!(order.paid ?? order.captured)) return "awaiting_payment";
+  if (!order.receipt) return "to_fulfil";
+  const sync = order.receipt.zenflows_sync;
+  if (!sync || sync.status === "done") return "done";
+  if (sync.status === "blocked") return "on_hold";
+  return "to_sign";
+}
