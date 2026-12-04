@@ -100,5 +100,8 @@
   "Add the users who contributed to the project. You can also add contributors and modofy the project later.": "Aggiungi gli utenti che hanno contribuito al progetto. \nPuoi anche aggiungere contributori e modificare il progetto in un secondo momento.",
   "Add here a link to the repository or page where the projects files or description are contained. The link will be visible in the project page.": "Aggiungi qui un collegamento al repository o alla pagina in cui sono contenuti i file o la descrizione del progetto. \nIl link sarà visibile nella pagina del progetto.",
   "Add new license": "Aggiungi nuova licenza",
-  "Click here to upload or Drag and drop": "Fare clic qui per caricare o trascinare e rilasciare"
+  "Click here to upload or Drag and drop": "Fare clic qui per caricare o trascinare e rilasciare",
+  "Units you hold": "Unità che possiedi",
+  "How many pieces of this product you have now. You can add more later, when you make them.": "Quanti pezzi di questo prodotto hai adesso. Potrai aggiungerne altri più avanti, quando li produci.",
+  "Enter a whole number from 1 to 10000": "Inserisci un numero intero da 1 a 10000"
 }

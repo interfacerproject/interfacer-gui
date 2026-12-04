@@ -27,16 +27,35 @@ function toggleValue(list: string[], value: string, checked: boolean): string[] 
   return list.filter(v => v !== value);
 }
 
-export default function ProductFiltersStep() {
+// `withUnits`: the create form also asks how many units the owner holds (the
+// edit page does not: units change by producing more, see market AddUnits).
+export default function ProductFiltersStep({ withUnits = false }: { withUnits?: boolean }) {
   const { t } = useTranslation("createProjectProps");
   const form = useFormContext<CreateProjectValues>();
-  const { watch, setValue } = form;
+  const { watch, setValue, formState } = form;
 
   const values = watch("productFilters") || productFiltersStepDefaultValues;
+  const unitsError = formState.errors.productFilters?.units?.message;
 
   return (
     <Stack vertical spacing="loose">
       <PTitleSubtitle title={t("Product specifications")} subtitle={t("These fields help users filter products.")} />
+
+      {withUnits && (
+        <TextField
+          type="number"
+          label={t("Units you hold")}
+          value={values.units ?? "1"}
+          onChange={value => setValue("productFilters.units", value, formSetValueOptions)}
+          helpText={t("How many pieces of this product you have now. You can add more later, when you make them.")}
+          error={unitsError ? t("Enter a whole number from 1 to 10000") : undefined}
+          autoComplete="off"
+          min={1}
+          max={10000}
+          step={1}
+          id="product-units"
+        />
+      )}
 
       {/* Price & availability move into the commerce "Sales & availability" section when the
           commerce preview is enabled — see components/previewCommerce/SalesAvailabilitySection. */}

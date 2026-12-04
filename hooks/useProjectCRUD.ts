@@ -24,6 +24,7 @@ import {
   manufacturableStep,
   ProjectCreationOutcome,
   ProjectFollowUp,
+  productQuantity,
 } from "lib/projectCreation";
 import { useState } from "react";
 import { AddedAsContributorNotification, MessageSubject, ProposalNotification } from "pages/notification";
@@ -262,6 +263,7 @@ export const useProjectCRUD = () => {
           locationId: locationId || undefined,
           processId,
           metadata,
+          quantity: productQuantity(projectType, (formData.productFilters as any)?.units),
         });
         return project.id;
       },

@@ -42,7 +42,9 @@ import {
   num,
   listingUnits,
   unitCount,
+  withOnhand,
 } from "lib/market/format";
+import AddUnits from "components/market/AddUnits";
 import StockEditor, { stockRefusal } from "components/market/StockEditor";
 import UnitStepper, { MAX_UNITS } from "components/market/UnitStepper";
 import {
@@ -342,11 +344,16 @@ function ProductCard({
   resource,
   dash,
   onDone,
+  addUnits,
+  onOnhand,
 }: {
   market: MarketClient;
   resource: OwnedResource;
   dash: SellerDashboard;
   onDone: () => void;
+  // Record more units of this product in Interfacer (owner-signed).
+  addUnits: (units: number) => Promise<{ onhand: number }>;
+  onOnhand: (onhand: number) => void;
 }) {
   const { t } = useTranslation("common");
   const [price, setPrice] = useState("");
@@ -381,7 +388,10 @@ function ProductCard({
               {resource.name}
             </a>
           </Link>
-          <span className="text-[13px] text-ifr-text-secondary">{t("On hand: {{count}}", { count: onhand })}</span>
+          <span className="text-[13px] text-ifr-text-secondary" data-testid="market-offer-onhand">
+            {t("On hand: {{count}}", { count: onhand })}
+          </span>
+          <AddUnits addUnits={addUnits} onAdded={onOnhand} />
         </div>
         {legacy ? (
           <StatusChip tone="green" testid="market-offer-listed">
@@ -1081,7 +1091,17 @@ const StartSelling: NextPageWithLayout = () => {
             />
           ))
         ) : active === "product" ? (
-          byKind.product.map(r => <ProductCard key={r.id} market={market} resource={r} dash={dash} onDone={refresh} />)
+          byKind.product.map(r => (
+            <ProductCard
+              key={r.id}
+              market={market}
+              resource={r}
+              dash={dash}
+              onDone={refresh}
+              addUnits={units => sdk!.resources.addUnits(r.id, units)}
+              onOnhand={onhand => setOwned(list => list && withOnhand(list, r.id, onhand))}
+            />
+          ))
         ) : (
           byKind.design.map(r => (
             <DesignCard key={r.id} market={market} resource={r} dash={dash} makers={makersFor(r.id)} onDone={refresh} />

@@ -130,3 +130,26 @@ test("the create form shows creation errors and replaces itself with a result af
   assert.match(hook, /manufacturableStep/);
   assert.doesNotMatch(hook, /devLog\("Image upload failed"/);
 });
+
+test("a product is created with the units its owner holds; other kinds keep one", async () => {
+  const { productQuantity } = await import("../../lib/projectCreation");
+  assert.equal(productQuantity("Product", "12"), 12);
+  assert.equal(productQuantity("Product", " 3 "), 3);
+  assert.equal(productQuantity("Product", undefined), 1);
+  assert.equal(productQuantity("Product", ""), 1);
+  assert.equal(productQuantity("Design", "12"), undefined);
+  assert.equal(productQuantity("Service", "4"), undefined);
+  for (const bad of ["0", "-1", "1.5", "abc", "10001"])
+    assert.throws(() => productQuantity("Product", bad), /units/, `refuses ${bad}`);
+});
+
+test("the specifications schema checks the units a product starts with", async () => {
+  const { productFiltersStepSchema, productFiltersStepDefaultValues } = await import(
+    "../../components/partials/create/project/steps/ProductFiltersStep.schema"
+  );
+  const schema = productFiltersStepSchema();
+  assert.equal(productFiltersStepDefaultValues.units, "1");
+  for (const ok of ["1", "12", "10000", ""]) assert.ok(schema.isValidSync({ units: ok }), `accepts "${ok}"`);
+  for (const bad of ["0", "-3", "2.5", "x", "10001"])
+    assert.ok(!schema.isValidSync({ units: bad }), `refuses "${bad}"`);
+});

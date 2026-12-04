@@ -63,7 +63,7 @@ export const projectSections: Array<ProjectSection> = [
   {
     navLabel: "Specifications",
     id: "productFilters",
-    component: <ProductFiltersStep />,
+    component: <ProductFiltersStep withUnits />,
     for: [ProjectType.PRODUCT],
     editPage: "edit/specs",
   },

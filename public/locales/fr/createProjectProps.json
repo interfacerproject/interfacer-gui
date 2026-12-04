@@ -95,5 +95,8 @@
   "Included": "Inclus",
   "Add here a link to the repository or page where the projects files or description are contained. The link will be visible in the project page.": "Ajoutez ici un lien vers le référentiel ou la page où se trouvent les fichiers ou la description des projets. \nLe lien sera visible dans la page du projet.",
   "Add new license": "Ajouter une nouvelle licence",
-  "Click here to upload or Drag and drop": "Cliquez ici pour télécharger ou faites glisser et déposez"
+  "Click here to upload or Drag and drop": "Cliquez ici pour télécharger ou faites glisser et déposez",
+  "Units you hold": "Unités que tu détiens",
+  "How many pieces of this product you have now. You can add more later, when you make them.": "Combien de pièces de ce produit tu as maintenant. Tu pourras en ajouter d'autres plus tard, quand tu les fabriques.",
+  "Enter a whole number from 1 to 10000": "Saisis un nombre entier de 1 à 10000"
 }

@@ -121,5 +121,8 @@
   "Need help? Read the User Guide to get started.": "Need help? Read the User Guide to get started.",
   "Project data": "Project data",
   "Add here a link to the repository or page where the projects files or description are contained. The link will be visible in the project page.": "Add here a link to the repository or page where the projects files or description are contained. The link will be visible in the project page.",
-  "Save Draft": "Save draft"
+  "Save Draft": "Save draft",
+  "Units you hold": "Units you hold",
+  "How many pieces of this product you have now. You can add more later, when you make them.": "How many pieces of this product you have now. You can add more later, when you make them.",
+  "Enter a whole number from 1 to 10000": "Enter a whole number from 1 to 10000"
 }

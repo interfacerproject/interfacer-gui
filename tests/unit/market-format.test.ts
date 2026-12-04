@@ -205,3 +205,30 @@ test("order stage: placed → paid → made (record syncing) → recorded", () =
   );
   assert.equal(orderStage({ id: "o", ...paid }, { id: "r" } as unknown as Receipt), "recorded", "local-only receipt");
 });
+
+test("withOnhand updates the on-hand count of one resource only", async () => {
+  const { withOnhand } = await import("../../lib/market/format");
+  const list = [
+    { id: "a", name: "A", onhandQuantity: { hasNumericalValue: "1" } },
+    { id: "b", name: "B", onhandQuantity: { hasNumericalValue: "2" } },
+  ];
+  const next = withOnhand(list, "b", 9);
+  assert.deepEqual(next[1].onhandQuantity, { hasNumericalValue: 9 });
+  assert.equal(next[0], list[0]);
+  assert.deepEqual(list[1].onhandQuantity, { hasNumericalValue: "2" });
+});
+
+test("addUnitsRefusal says why Zenflows refused new units", async () => {
+  const { addUnitsRefusal } = await import("../../lib/market/format");
+  const t = (k: string, o?: Record<string, unknown>) => (o ? `${k}|${JSON.stringify(o)}` : k);
+  const gqlError = (message: string) => Object.assign(new Error("addUnits failed"), { graphQLErrors: [{ message }] });
+  assert.equal(
+    addUnitsRefusal(gqlError("you don't have ownership over this resource"), t),
+    "You no longer hold this product in Interfacer."
+  );
+  assert.equal(
+    addUnitsRefusal(gqlError("you can't produce into a container resource"), t),
+    "Units can't be added to a product that contains other resources or is contained in one."
+  );
+  assert.match(addUnitsRefusal(new Error("network down"), t), /^Could not add units: \{\{reason\}\}\|.*network down/);
+});

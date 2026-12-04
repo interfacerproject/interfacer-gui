@@ -757,5 +757,11 @@
   "Choose a whole number of units.": "Wähle eine ganze Zahl von Einheiten.",
   "Buy this product once per order.": "Kaufe dieses Produkt nur einmal pro Bestellung.",
   "Choose a whole number of units, up to what is available.": "Wähle eine ganze Zahl von Einheiten, höchstens so viele wie verfügbar.",
-  "{{count}} available_one": "{{count}} verfügbar"
+  "{{count}} available_one": "{{count}} verfügbar",
+  "I made more units": "Ich habe weitere Einheiten hergestellt",
+  "New units made": "Neu hergestellte Einheiten",
+  "Add to what I hold": "Zu meinem Bestand hinzufügen",
+  "You now hold {{count}}.": "Du hast jetzt {{count}}.",
+  "Units can't be added to a product that contains other resources or is contained in one.": "Einem Produkt, das andere Ressourcen enthält oder in einer enthalten ist, können keine Einheiten hinzugefügt werden.",
+  "Could not add units: {{reason}}": "Einheiten konnten nicht hinzugefügt werden: {{reason}}"
 }
