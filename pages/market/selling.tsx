@@ -15,7 +15,7 @@ import { useInBoxContext } from "hooks/useInBox";
 import { useMarketClient } from "hooks/useMarketClient";
 import { useMarketResources } from "hooks/useMarketResources";
 import type { BuildListing, SellerDashboard, SellerOrder } from "lib/market/types";
-import { eur, listingUnits, listingsOnSale, sellerEarned } from "lib/market/format";
+import { eur, listingUnits, listingsOnSale, milestoneRefusal, sellerEarned } from "lib/market/format";
 import StockEditor from "components/market/StockEditor";
 import { fulfilledNotice, sendMarketNotice } from "lib/market/notify";
 import { MarketHero, MarketNotice, Panel, StatusChip, TypeChip, heading, mono } from "components/market/ui";
@@ -87,7 +87,11 @@ const Selling: NextPageWithLayout = () => {
       ].filter((x): x is string => !!x),
     [dash]
   );
-  const { resources } = useMarketResources(ids);
+  const { resources, refetch: refetchResources } = useMarketResources(ids);
+  // Orders, stock and what the seller holds in Interfacer, all re-read together.
+  const reload = useCallback(async () => {
+    await Promise.all([refresh(), refetchResources()]);
+  }, [refresh, refetchResources]);
 
   const act = async (order: SellerOrder, retry: boolean) => {
     setBusy(order.id);
@@ -121,7 +125,7 @@ const Selling: NextPageWithLayout = () => {
       );
     setBusy(null);
     if (!res.ok) setError(res.reason);
-    await refresh();
+    await reload();
   };
 
   const orders = dash?.orders ?? [];
@@ -173,7 +177,7 @@ const Selling: NextPageWithLayout = () => {
           <>
             {error ? (
               <MarketNotice tone="error" title={t("Something went wrong")} testid="market-error">
-                {error}
+                {milestoneRefusal(error, t)}
               </MarketNotice>
             ) : null}
             <dl className="m-0 grid gap-3.5" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))" }}>
@@ -344,7 +348,7 @@ const Selling: NextPageWithLayout = () => {
                                 compact
                                 client={market}
                                 orderId={o.id}
-                                onChange={refresh}
+                                onChange={reload}
                                 item={rid ? { id: rid, name: name ?? "" } : undefined}
                               />
                             </div>
@@ -442,7 +446,7 @@ const Selling: NextPageWithLayout = () => {
                                 listing={l}
                                 units={units}
                                 onhand={resources[l.catalog_resource_id]?.onhand}
-                                onDone={refresh}
+                                onDone={reload}
                               />
                             ) : null}
                           </li>

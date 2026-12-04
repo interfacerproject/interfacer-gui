@@ -4,6 +4,7 @@
 // A count of units: − / + buttons around a number a person can also type.
 // Used by sellers (units on sale) and buyers (units to buy).
 
+import { useId } from "react";
 import { useTranslation } from "next-i18next";
 import { unitCount } from "lib/market/format";
 
@@ -28,6 +29,9 @@ export default function UnitStepper({
   testid: string;
 }) {
   const { t } = useTranslation("common");
+  // The label names the number field. Wrapping the buttons in it would make a
+  // click on the label press "−", its first labelable child (#973).
+  const inputId = useId();
   const n = unitCount(value, min, max);
   const step = (delta: number) => {
     const base = unitCount(value, 0) ?? min;
@@ -36,8 +40,8 @@ export default function UnitStepper({
   const button =
     "w-10 h-10 shrink-0 rounded-[6px] border border-ifr bg-ifr-surface text-[18px] leading-none font-semibold disabled:opacity-40";
   return (
-    <label className="flex flex-col gap-1 text-[12px] font-semibold text-[#3d4250]">
-      {label}
+    <div className="flex flex-col gap-1 text-[12px] font-semibold text-[#3d4250]">
+      <label htmlFor={inputId}>{label}</label>
       <span className="flex items-center gap-1.5">
         <button
           type="button"
@@ -50,6 +54,7 @@ export default function UnitStepper({
           {"\u2212"}
         </button>
         <input
+          id={inputId}
           className="h-10 w-[72px] px-2 rounded-[6px] border bg-ifr-surface text-[15px] font-normal text-center"
           style={{ borderColor: n === null ? "#c2410c" : undefined }}
           inputMode="numeric"
@@ -70,6 +75,6 @@ export default function UnitStepper({
           {"+"}
         </button>
       </span>
-    </label>
+    </div>
   );
 }

@@ -28,7 +28,7 @@ import type {
 } from "lib/market/types";
 import type { PaymentConfirmation } from "lib/market/client";
 import { mountPayment, resumeConfirmation, type MountedPayment } from "lib/market/stripe";
-import { eur, eurCents, processLabel, unitCount } from "lib/market/format";
+import { eur, eurCents, onhandRefusal, processLabel, unitCount } from "lib/market/format";
 import UnitStepper from "components/market/UnitStepper";
 import { newOrderNotice, sendMarketNotice } from "lib/market/notify";
 import { Avatar, Drawing, MarketNotice, Panel, TypeChip, heading, primaryButton } from "components/market/ui";
@@ -518,9 +518,10 @@ const Checkout: NextPageWithLayout = () => {
 
               {error ? (
                 <MarketNotice tone="error" title={t("The order was not placed")} testid="market-checkout-error">
-                  {t(REASONS[reasonKey(error)] ?? "Something went wrong ({{reason}}). Your card was not charged.", {
-                    reason: error,
-                  })}
+                  {onhandRefusal(error, t) ??
+                    t(REASONS[reasonKey(error)] ?? "Something went wrong ({{reason}}). Your card was not charged.", {
+                      reason: error,
+                    })}
                 </MarketNotice>
               ) : null}
 
