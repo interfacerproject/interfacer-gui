@@ -68,3 +68,29 @@ test("a sale's transfer is signed only for the units sold, when the order's quan
   // Unknown quantity (older callers): shape, provider and receiver checks only.
   assert.doesNotThrow(() => checkRelayBody("transfer", units(5), me, buyer));
 });
+
+test("a service sold on its own: the seller signs one deliverService to the buyer, for the bookings sold", () => {
+  const deliver = (e: Record<string, unknown>) =>
+    body(RELAY_QUERIES.transfer, {
+      e: {
+        action: "deliverService",
+        provider: me,
+        receiver: buyer,
+        resourceConformsTo: "spec-service",
+        resourceQuantity: { hasNumericalValue: 2, hasUnit: "u" },
+        ...e,
+      },
+    });
+  assert.doesNotThrow(() => checkRelayBody("transfer", deliver({}), me, buyer, 2));
+  for (const b of [
+    deliver({ receiver: "06GATTACKER000000000000000" }),
+    deliver({ provider: "06GSOMEONE0000000000000000" }),
+    deliver({ resourceInventoriedAs: "06GMYRESOURCE0000000000000" }),
+    deliver({ resourceQuantity: { hasNumericalValue: 5, hasUnit: "u" } }),
+    body(RELAY_QUERIES.transferMarked, {
+      e: { action: "deliverService", provider: me, receiver: buyer },
+      r: { note: "n" },
+    }),
+  ])
+    assert.throws(() => checkRelayBody("transfer", b, me, buyer, 2), /relay_body_refused/, b);
+});

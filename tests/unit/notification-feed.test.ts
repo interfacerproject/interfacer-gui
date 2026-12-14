@@ -356,3 +356,33 @@ test("a project name sent as its id (older GUIs) is looked up, never shown as an
   // A real name is kept as sent.
   assert.equal(buildFeed([named], { names: { lamp: "Other" } })[0].object.name, "Lamp");
 });
+
+test("a service sold on its own is booked and delivered, never bought or handed over", () => {
+  const [booked] = buildFeed([
+    msg(
+      MarketSubject.NEW_ORDER,
+      {
+        kind: "stock",
+        offer: "service",
+        orderId: "o1",
+        itemId: "s1",
+        itemName: "Repair",
+        buyerName: "Anna",
+        totalEur: 40,
+      },
+      1
+    ),
+  ]);
+  assert.equal(booked.sentence, "{{actor}} booked {{object}} for {{amount}}");
+  assert.equal(booked.hint, "Perform the service, then mark it delivered in Selling.");
+  const [delivered] = buildFeed([
+    msg(
+      MarketSubject.ORDER_FULFILLED,
+      { kind: "stock", offer: "service", orderId: "o1", itemId: "s1", itemName: "Repair", sellerName: "Sam" },
+      1
+    ),
+  ]);
+  assert.equal(delivered.sentence, "{{actor}} delivered {{object}}");
+  const [product] = buildFeed([newOrder("o2", 1)]);
+  assert.equal(product.sentence, "{{actor}} bought {{object}} for {{amount}}");
+});

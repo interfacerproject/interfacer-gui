@@ -51,7 +51,14 @@ export function checkRelayBody(step: RelayStep, body: string, me: string, buyer:
   if (!(marked || parsed.query === RELAY_QUERIES.transfer) || keys(v) !== (marked ? "e,r" : "e"))
     refuse("transfer shape");
   if (marked && keys(v.r) !== "note") refuse("transfer destination");
-  if (e.action !== "transfer" || e.receiver !== buyer) refuse("transfer must go to the buyer");
+  // A service sold on its own is delivered, not moved: one deliverService
+  // event, no resource of mine named, no destination created.
+  if (e.action === "deliverService") {
+    if (marked) refuse("service delivery shape");
+    if (e.resourceInventoriedAs !== undefined || e.toResourceInventoriedAs !== undefined)
+      refuse("service delivery moves no resource");
+  } else if (e.action !== "transfer") refuse("transfer must go to the buyer");
+  if (e.receiver !== buyer) refuse("transfer must go to the buyer");
   // A sale hands over exactly the units the buyer paid for, never more of the
   // seller's stock: the order's quantity, when the caller knows it.
   if (quantity !== undefined && Number(e.resourceQuantity?.hasNumericalValue) !== quantity)

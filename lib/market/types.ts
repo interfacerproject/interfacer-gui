@@ -12,7 +12,11 @@ export interface SceneProduct {
   resource_id: string;
   dpp_id: string;
   seller_person_id?: string; // live listings only
+  // A service sold on its own, or units of a product (absent on older servers).
+  offer?: OfferKind;
 }
+
+export type OfferKind = "product" | "service";
 
 // Standalone: a disposable fixture buyer login. Live (Medusa configured with a
 // Zenflows URL): no login is disclosed; every person signs with their wallet.
@@ -432,6 +436,7 @@ export interface ListingBinding {
   medusa_product_id: string;
   medusa_variant_id: string;
   policy_version: string;
+  offer?: OfferKind;
   // null until the listing's checkout is set up; absent on older servers.
   stock?: ListingStock | null;
 }
@@ -450,6 +455,8 @@ export interface SellerOrder {
   created_at?: string;
   captured: boolean;
   kind: "stock" | "build";
+  // stock orders: a product's units or a service sold on its own.
+  offer?: OfferKind;
   listing_id?: string;
   resource_id?: string;
   quote_id?: string;

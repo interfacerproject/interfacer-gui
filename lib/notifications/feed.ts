@@ -189,6 +189,15 @@ type MarketCopy = { kind: NoticeKind; sentence: string; hint?: string };
 
 function marketCopy(subject: MarketSubject, msg: MarketNoticeMessage, amount: boolean): MarketCopy {
   const build = msg.kind === "build";
+  const service = !build && msg.offer === "service";
+  if (subject === MarketSubject.NEW_ORDER && service)
+    return {
+      kind: "order",
+      sentence: amount ? "{{actor}} booked {{object}} for {{amount}}" : "{{actor}} booked {{object}}",
+      hint: "Perform the service, then mark it delivered in Selling.",
+    };
+  if (subject === MarketSubject.ORDER_FULFILLED && service)
+    return { kind: "delivered", sentence: "{{actor}} delivered {{object}}" };
   if (subject === MarketSubject.NEW_ORDER) {
     const sentence = build
       ? amount

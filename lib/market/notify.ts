@@ -8,6 +8,8 @@
 // about a cancellation/return request, the answer and the refund.
 // Best-effort: a notice never blocks a sale.
 
+import type { OfferKind } from "./types";
+
 export enum MarketSubject {
   NEW_ORDER = "marketNewOrder",
   ORDER_FULFILLED = "marketOrderFulfilled",
@@ -24,6 +26,8 @@ export function isMarketSubject(subject: string | undefined | null): subject is 
 
 export interface MarketNoticeMessage {
   kind: "stock" | "build";
+  // stock: a service sold on its own (booked, delivered) or a product's units.
+  offer?: OfferKind;
   orderId: string;
   itemId: string;
   itemName: string;
@@ -52,6 +56,7 @@ export function newOrderNotice(o: {
   buyerName: string;
   totalEur: number;
   sellerId: string;
+  offer?: OfferKind;
 }): MarketNotice {
   return {
     subject: MarketSubject.NEW_ORDER,
@@ -63,6 +68,7 @@ export function newOrderNotice(o: {
       itemName: o.itemName,
       buyerName: o.buyerName,
       totalEur: o.totalEur,
+      ...(o.offer ? { offer: o.offer } : {}),
     },
   };
 }
@@ -74,11 +80,19 @@ export function fulfilledNotice(o: {
   itemName: string;
   sellerName: string;
   buyerId: string;
+  offer?: OfferKind;
 }): MarketNotice {
   return {
     subject: MarketSubject.ORDER_FULFILLED,
     receivers: o.buyerId ? [o.buyerId] : [],
-    message: { kind: o.kind, orderId: o.orderId, itemId: o.itemId, itemName: o.itemName, sellerName: o.sellerName },
+    message: {
+      kind: o.kind,
+      orderId: o.orderId,
+      itemId: o.itemId,
+      itemName: o.itemName,
+      sellerName: o.sellerName,
+      ...(o.offer ? { offer: o.offer } : {}),
+    },
   };
 }
 
