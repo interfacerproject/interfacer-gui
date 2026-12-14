@@ -21,6 +21,7 @@ import { fulfilledNotice, sendMarketNotice } from "lib/market/notify";
 import { MarketHero, MarketNotice, Panel, StatusChip, TypeChip, heading, mono } from "components/market/ui";
 import { AfterSalePanel } from "components/market/AfterSalePanel";
 import { PayoutsPanel } from "components/market/PayoutsPanel";
+import { BuyerDetailsBlock } from "components/market/BuyerDetails";
 
 export async function getStaticProps({ locale }: { locale: string }) {
   return {
@@ -311,6 +312,9 @@ const Selling: NextPageWithLayout = () => {
                               {o.receipt?.zenflows_event_id ? t("Recorded on Interfacer") : t("Done (local record)")}
                             </span>
                           )}
+                          {o.buyer?.delivery || o.buyer?.business ? (
+                            <BuyerDetailsBlock buyer={o.buyer} open={step === "to_fulfil"} />
+                          ) : null}
                           {o.paid ?? o.captured ? (
                             <span className="basis-full flex flex-wrap items-center gap-2">
                               {o.open_case ? (

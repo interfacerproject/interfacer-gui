@@ -450,6 +450,89 @@ test("purchase ships to the address the buyer typed; myOrders needs a session", 
   assert.deepEqual((created!.body as any).shipping_address, address);
 });
 
+test("a business buyer's company, VAT number and billing address go on the new cart", async () => {
+  const { fetchImpl, calls } = scriptedFetch({
+    "GET /api/market/market/store/config": { body: SCENE },
+    "POST /api/market/auth/customer/emailpass": { body: { token: "tok" } },
+    "POST /api/market/store/carts": { body: { cart: { id: "cart_1" } } },
+    "POST /api/market/store/carts/cart_1/customer": { body: { cart: { id: "cart_1" } } },
+    "GET /api/market/store/carts/cart_1": { body: { cart: { completed_at: null, items: [] } } },
+    "POST /api/market/store/carts/cart_1/line-items": { status: 500, body: { reason: "stop_here" } },
+  });
+  const client = createMarketClient({ fetchImpl });
+  await client.connect();
+  const shipping = {
+    first_name: "Ada",
+    last_name: "Rossi",
+    address_1: "Via Roma 1",
+    city: "Roma",
+    postal_code: "00100",
+    country_code: "it",
+  };
+  const billing = { ...shipping, company: "Officina Rossi S.r.l.", metadata: { vat_number: "IT12345678901" } };
+  await client.purchase("stock", "var_1", {}, { ...shipping, billing });
+  const created = calls.find(c => c.method === "POST" && c.url === "/api/market/store/carts")!.body as any;
+  assert.deepEqual(created.shipping_address, shipping);
+  assert.deepEqual(created.billing_address, billing);
+  // A private buyer's cart has no billing address.
+  calls.length = 0;
+  await client.purchase("stock", "var_1", {}, { ...shipping, billing: null });
+  const priv = calls.find(c => c.method === "POST" && c.url === "/api/market/store/carts")!.body as any;
+  assert.equal("billing_address" in priv, false);
+});
+
+test("a retry writes the corrected details on its open cart; a refused VAT number is the buyer's to fix", async () => {
+  const { fetchImpl, calls } = scriptedFetch({
+    "GET /api/market/market/store/config": { body: SCENE },
+    "POST /api/market/auth/customer/emailpass": { body: { token: "tok" } },
+    "GET /api/market/store/carts/cart_1": { body: { cart: { completed_at: null, items: [] } } },
+    "POST /api/market/store/carts/cart_1": { body: { cart: { id: "cart_1" } } },
+    "POST /api/market/store/carts/cart_1/line-items": { status: 500, body: { reason: "stop_here" } },
+    "POST /api/market/store/carts": { status: 400, body: { type: "invalid_data", reason: "vat_number_invalid" } },
+  });
+  const client = createMarketClient({ fetchImpl });
+  await client.connect();
+  const shipping = {
+    first_name: "Ada",
+    last_name: "Rossi",
+    address_1: "Via Roma 1",
+    city: "Roma",
+    postal_code: "00100",
+    country_code: "it",
+  };
+  const billing = { ...shipping, company: "Officina Rossi S.r.l.", metadata: { vat_number: "IT12345678901" } };
+  await client.purchase("stock", "var_1", { cartId: "cart_1" }, { ...shipping, billing });
+  assert.deepEqual(calls.find(c => c.method === "POST" && c.url === "/api/market/store/carts/cart_1")!.body, {
+    shipping_address: shipping,
+    billing_address: billing,
+  });
+  // Back to a private buyer: the earlier company and VAT number are cleared.
+  calls.length = 0;
+  await client.purchase("stock", "var_1", { cartId: "cart_1" }, { ...shipping, billing: null });
+  assert.deepEqual(
+    (calls.find(c => c.method === "POST" && c.url === "/api/market/store/carts/cart_1")!.body as any).billing_address,
+    {
+      company: "",
+      metadata: { vat_number: "" },
+    }
+  );
+  // A payment already opened on the cart: its details stay as they are.
+  calls.length = 0;
+  await client.purchase(
+    "stock",
+    "var_1",
+    { cartId: "cart_1", clientSecret: "pi_x", stripeAccount: "acct" },
+    { ...shipping, billing }
+  );
+  assert.equal(
+    calls.some(c => c.method === "POST" && c.url === "/api/market/store/carts/cart_1"),
+    false
+  );
+  // The marketplace's refusal reaches the page as its reason.
+  const refused = await client.purchase("stock", "var_1", {}, { ...shipping, billing });
+  assert.deepEqual(refused, { ok: false, reason: "vat_number_invalid" });
+});
+
 // --- real payments (Stripe Connect direct charges) ---
 
 const STRIPE_SCENE = {

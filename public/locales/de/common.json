@@ -779,5 +779,22 @@
   "No maker has listed a build yet": "Noch kein Maker bietet den Bau an",
   "The marketplace is offline: nothing shows as on sale for now.": "Der Marktplatz ist nicht erreichbar: vorerst wird nichts als im Verkauf angezeigt.",
   "From {{price}}": "Ab {{price}}",
-  "Buildable": "Baubar"
+  "Buildable": "Baubar",
+  "I'm buying for a company": "Ich kaufe für ein Unternehmen",
+  "The seller receives these details with the order, checks the VAT number and sends you the invoice. The price stays the same.": "Der Verkäufer erhält diese Angaben mit der Bestellung, prüft die USt-IdNr. und schickt dir die Rechnung. Der Preis bleibt gleich.",
+  "Company name": "Firmenname",
+  "VAT number": "USt-IdNr.",
+  "An EU VAT number of the billing country, with or without its country code.": "Eine EU-USt-IdNr. des Rechnungslandes, mit oder ohne Ländercode.",
+  "The billing address is the delivery address": "Die Rechnungsadresse ist die Lieferadresse",
+  "Billing address": "Rechnungsadresse",
+  "Enter the company name.": "Gib den Firmennamen ein.",
+  "Check the company name: one line, up to 200 characters.": "Prüfe den Firmennamen: eine Zeile, höchstens 200 Zeichen.",
+  "Enter the company's VAT number.": "Gib die USt-IdNr. des Unternehmens ein.",
+  "Check the VAT number: it doesn't look like an EU VAT number of the billing country (for example IT12345678901).": "Prüfe die USt-IdNr.: Sie sieht nicht wie eine EU-USt-IdNr. des Rechnungslandes aus (zum Beispiel DE123456789).",
+  "The VAT number must be from the country of the billing address.": "Die USt-IdNr. muss aus dem Land der Rechnungsadresse sein.",
+  "Fill in the billing address.": "Fülle die Rechnungsadresse aus.",
+  "Ship to and invoice {{company}}": "Versand und Rechnung an {{company}}",
+  "Ship to": "Versand an",
+  "Invoice to": "Rechnung an",
+  "Check the VAT number before you issue the invoice:": "Prüfe die USt-IdNr., bevor du die Rechnung ausstellst:"
 }
