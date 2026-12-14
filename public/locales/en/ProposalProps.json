@@ -10,5 +10,13 @@
   "Proposed Income": "Proposed Income",
   "Your actions": "Your actions",
   "Reject contribution": "Reject contribution",
-  "Accept contribution": "Accept contribution"
+  "Accept contribution": "Accept contribution",
+  "notification": "notification",
+  "strengths points": "strengths points",
+  "idea points": "idea points",
+  "The contribution was accepted, but these follow-up steps failed – {{steps}}": "The contribution was accepted, but these follow-up steps failed – {{steps}}",
+  "The contribution was rejected, but these follow-up steps failed – {{steps}}": "The contribution was rejected, but these follow-up steps failed – {{steps}}",
+  "points": "points",
+  "This product has no units on hand, so it can't take the contribution yet. Add units in Start selling, then accept again.": "This product has no units on hand, so it can't take the contribution yet. Add units in Start selling, then accept again.",
+  "This proposal was already accepted or rejected.": "This proposal was already accepted or rejected."
 }

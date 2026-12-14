@@ -6,7 +6,11 @@ import { NextPageWithLayout } from "pages/_app";
 
 // Form
 import { yupResolver } from "@hookform/resolvers/yup";
-import MainStep, { mainStepSchema, MainStepValues } from "components/partials/create/project/steps/MainStep";
+import MainStep, {
+  linkRequiredFor,
+  mainStepSchema,
+  MainStepValues,
+} from "components/partials/create/project/steps/MainStep";
 import { useForm } from "react-hook-form";
 import * as yup from "yup";
 
@@ -62,7 +66,7 @@ const EditMain: NextPageWithLayout = () => {
 
   const schema = (() =>
     yup.object({
-      main: mainStepSchema(),
+      main: mainStepSchema(linkRequiredFor(project.conformsTo?.name as ProjectType)),
     }))();
 
   const formMethods = useForm<EditMainValues>({

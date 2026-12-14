@@ -790,3 +790,13 @@ table {
   }
 }
 /* ── end commerce preview ── */
+
+/* Step number inside a form section marker (FormColumns numbered). */
+.ifr-section-step::before {
+  counter-increment: ifr-form-section;
+  content: counter(ifr-form-section);
+  font-family: var(--ifr-font-heading);
+  font-size: var(--ifr-fs-lg);
+  font-weight: var(--ifr-fw-bold);
+  color: var(--ifr-text-primary);
+}

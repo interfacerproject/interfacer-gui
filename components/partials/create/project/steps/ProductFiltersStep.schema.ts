@@ -11,6 +11,8 @@ export interface ProductFiltersStepValues {
   co2Kg: string;
   price?: string;
   availability?: string;
+  /** Units the owner holds when the product is created (create form only). */
+  units?: string;
 }
 
 export const productFiltersStepDefaultValues: ProductFiltersStepValues = {
@@ -24,6 +26,7 @@ export const productFiltersStepDefaultValues: ProductFiltersStepValues = {
   co2Kg: "",
   price: "",
   availability: "",
+  units: "1",
 };
 
 export const productFiltersStepSchema = () =>
@@ -63,4 +66,12 @@ export const productFiltersStepSchema = () =>
       .default(""),
     price: yup.string().default(""),
     availability: yup.string().default(""),
+    units: yup
+      .string()
+      .test("is-units-or-empty", "Enter a whole number from 1 to 10000", value => {
+        if (!value) return true;
+        const n = Number(value);
+        return Number.isInteger(n) && n >= 1 && n <= 10_000;
+      })
+      .default("1"),
   });

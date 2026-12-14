@@ -1,3 +1,4 @@
+import { ProjectType } from "../../../../types";
 import * as yup from "yup";
 
 export interface MainStepValues {
@@ -18,10 +19,17 @@ export const mainStepDefaultValues: MainStepValues = {
   complexity: "",
 };
 
-export const mainStepSchema = () =>
+/** Products and designs need a title only to be created; the rest is added later. */
+export const titleOnly = (projectType?: ProjectType | null) =>
+  projectType === ProjectType.PRODUCT || projectType === ProjectType.DESIGN;
+
+// The link to the files stays required for services and machines.
+export const linkRequiredFor = (projectType?: ProjectType | null) => !titleOnly(projectType);
+
+export const mainStepSchema = (linkRequired = true) =>
   yup.object({
     title: yup.string().required(),
-    link: yup.string().url().required(),
+    link: linkRequired ? yup.string().url().required() : yup.string().url(),
     tags: yup.array().of(yup.string()),
     bom: yup.string().url().notRequired().default(""),
     complexity: yup.string().notRequired().default(""),

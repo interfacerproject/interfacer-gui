@@ -3,7 +3,7 @@ import { useTranslation } from "next-i18next";
 import { CreateProjectValues } from "../CreateProjectForm";
 
 // Steps
-import { getSectionsByProjectType } from "components/partials/project/projectSections";
+import { getCreateSectionsByProjectType } from "components/partials/project/projectSections";
 import SalesAvailabilitySection from "components/previewCommerce/SalesAvailabilitySection";
 import { commercePreviewEnabled } from "lib/previewCommerce/flag";
 import { FormHeading, FormSection, formAccents } from "../../FormShell";
@@ -56,7 +56,7 @@ function getTitles(t: TFunc): Record<ProjectType, { title: string; subtitle: str
 
 export default function CreateProjectFields(props: Props) {
   const { projectType } = props;
-  const sections = getSectionsByProjectType(projectType);
+  const sections = getCreateSectionsByProjectType(projectType);
 
   return (
     <>
