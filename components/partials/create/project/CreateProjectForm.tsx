@@ -4,23 +4,17 @@ import { useRouter } from "next/router";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 
 // Steps
-import {
-  contributorsStepDefaultValues,
-  contributorsStepSchema,
-  ContributorsStepValues,
-} from "./steps/ContributorsStep.schema";
-import {
-  declarationsStepDefaultValues,
-  declarationsStepSchema,
-  DeclarationsStepValues,
-} from "./steps/DeclarationsStep.schema";
-import { imagesStepDefaultValues, imagesStepSchema, ImagesStepValues } from "./steps/ImagesStep.schema";
-import { licenseStepDefaultValues, licenseStepSchema, LicenseStepValues } from "./steps/LicenseStep.schema";
-import { linkDesignStepDefaultValues, linkDesignStepSchema, LinkDesignStepValues } from "./steps/LinkDesignStep.schema";
+import { contributorsStepDefaultValues, ContributorsStepValues } from "./steps/ContributorsStep.schema";
+import { declarationsStepDefaultValues, DeclarationsStepValues } from "./steps/DeclarationsStep.schema";
+import { imagesStepDefaultValues, ImagesStepValues } from "./steps/ImagesStep.schema";
+import { licenseStepDefaultValues, LicenseStepValues } from "./steps/LicenseStep.schema";
+import { linkDesignStepDefaultValues, LinkDesignStepValues } from "./steps/LinkDesignStep.schema";
 import { locationStepDefaultValues, LocationStepSchemaContext, LocationStepValues } from "./steps/LocationStep.schema";
-import { mainStepDefaultValues, mainStepSchema, MainStepValues } from "./steps/MainStep.schema";
-import { modelFilesStepDefaultValues, modelFilesStepSchema, ModelFilesStepValues } from "./steps/ModelFilesStep.schema";
-import { relationsStepDefaultValues, relationsStepSchema, RelationsStepValues } from "./steps/RelationsStep.schema";
+import { mainStepDefaultValues, MainStepValues } from "./steps/MainStep.schema";
+import { modelFilesStepDefaultValues, ModelFilesStepValues } from "./steps/ModelFilesStep.schema";
+import { relationsStepDefaultValues, RelationsStepValues } from "./steps/RelationsStep.schema";
+
+import { createProjectSchema } from "./CreateProjectForm.schema";
 
 // Partials
 import { FormColumns } from "../FormShell";
@@ -43,23 +37,11 @@ import useYupLocaleObject from "hooks/useYupLocaleObject";
 import { FormProvider, useForm } from "react-hook-form";
 import * as yup from "yup";
 
-import { machinesStepDefaultValues, machinesStepSchema, MachinesStepValues } from "./steps/MachinesStep.schema";
-import { materialsStepDefaultValues, materialsStepSchema, MaterialsStepValues } from "./steps/MaterialsStep.schema";
-import {
-  powerRequirementsStepDefaultValues,
-  powerRequirementsStepSchema,
-  PowerRequirementsStepValues,
-} from "./steps/PowerRequirementsStep.schema";
-import {
-  productFiltersStepDefaultValues,
-  productFiltersStepSchema,
-  ProductFiltersStepValues,
-} from "./steps/ProductFiltersStep.schema";
-import {
-  serviceFiltersStepDefaultValues,
-  serviceFiltersStepSchema,
-  ServiceFiltersStepValues,
-} from "./steps/ServiceFiltersStep.schema";
+import { machinesStepDefaultValues, MachinesStepValues } from "./steps/MachinesStep.schema";
+import { materialsStepDefaultValues, MaterialsStepValues } from "./steps/MaterialsStep.schema";
+import { powerRequirementsStepDefaultValues, PowerRequirementsStepValues } from "./steps/PowerRequirementsStep.schema";
+import { productFiltersStepDefaultValues, ProductFiltersStepValues } from "./steps/ProductFiltersStep.schema";
+import { serviceFiltersStepDefaultValues, ServiceFiltersStepValues } from "./steps/ServiceFiltersStep.schema";
 
 export interface Props {
   projectType: ProjectType;
@@ -108,32 +90,7 @@ export const createProjectDefaultValues: CreateProjectValues = {
   power: powerRequirementsStepDefaultValues,
 };
 
-export const createProjectSchema = () =>
-  yup.object({
-    main: mainStepSchema(),
-    productFilters: productFiltersStepSchema(),
-    serviceFilters: serviceFiltersStepSchema(),
-    linkedDesign: linkDesignStepSchema().when("$projectType", (projectType: ProjectType, schema) =>
-      projectType == ProjectType.PRODUCT ? schema.required("A design source is required for products") : schema
-    ),
-    location: yup.object(), //re add condition to make location required only for product
-    // .when("$projectType", (projectType: ProjectType, schema) =>
-    //   projectType == ProjectType.DESIGN ? schema : locationStepSchema
-    // ),
-    images: imagesStepSchema(),
-    modelFiles: modelFilesStepSchema(),
-    declarations: yup
-      .object()
-      .when("$projectType", (projectType: ProjectType, schema) =>
-        projectType == ProjectType.PRODUCT ? declarationsStepSchema : schema
-      ),
-    contributors: contributorsStepSchema(),
-    relations: relationsStepSchema(),
-    licenses: licenseStepSchema(),
-    machines: machinesStepSchema(),
-    materials: materialsStepSchema(),
-    power: powerRequirementsStepSchema(),
-  });
+export { createProjectSchema };
 
 export type CreateProjectSchemaContext = LocationStepSchemaContext;
 
