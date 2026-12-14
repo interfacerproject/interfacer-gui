@@ -15,6 +15,7 @@ const MARKET_RESOURCES = `query MarketResources($ids: [ID!], $first: Int) {
       id name note metadata
       images { hash name mimeType bin }
       primaryAccountable { id name }
+      conformsTo { id }
       currentLocation { name }
       onhandQuantity { hasNumericalValue }
     } }
@@ -29,6 +30,7 @@ export interface MarketResource {
   location?: string | null;
   image?: string | null;
   onhand?: number; // Zenflows on-hand quantity
+  specId?: string; // the ResourceSpecification it conforms to (product, service, design)
 }
 
 export function useMarketResources(ids: string[]): {
@@ -53,6 +55,7 @@ export function useMarketResources(ids: string[]): {
         note: displayNote(node.note),
         owner: node.primaryAccountable ?? null,
         location: node.currentLocation?.name ?? null,
+        ...(node.conformsTo?.id ? { specId: node.conformsTo.id } : {}),
         image: findProjectImages(node)[0] ?? null,
         ...(node.onhandQuantity ? { onhand: Number(node.onhandQuantity.hasNumericalValue) } : {}),
       };

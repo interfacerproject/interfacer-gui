@@ -64,5 +64,9 @@
   "Declined": "Refusée",
   "Fulfilled": "Honorée",
   "Cancelled": "Annulée",
-  "Answered": "Traitée"
+  "Answered": "Traitée",
+  "{{actor}} booked {{object}} for {{amount}}": "{{actor}} a réservé {{object}} pour {{amount}}",
+  "{{actor}} booked {{object}}": "{{actor}} a réservé {{object}}",
+  "Perform the service, then mark it delivered in Selling.": "Effectuez le service, puis marquez-le comme effectué dans Ventes.",
+  "{{actor}} delivered {{object}}": "{{actor}} a effectué {{object}}"
 }

@@ -64,5 +64,9 @@
   "Declined": "Declined",
   "Fulfilled": "Fulfilled",
   "Cancelled": "Cancelled",
-  "Answered": "Answered"
+  "Answered": "Answered",
+  "{{actor}} booked {{object}} for {{amount}}": "{{actor}} booked {{object}} for {{amount}}",
+  "{{actor}} booked {{object}}": "{{actor}} booked {{object}}",
+  "Perform the service, then mark it delivered in Selling.": "Perform the service, then mark it delivered in Selling.",
+  "{{actor}} delivered {{object}}": "{{actor}} delivered {{object}}"
 }

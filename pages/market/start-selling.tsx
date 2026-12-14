@@ -3,9 +3,11 @@
 //
 // Start selling: the signed-in person brings THEIR OWN Zenflows resources to
 // the marketplace, in three tracks.
-// - Service: describe the machines (capabilities, default prices, place), then
-//   tick the registered designs it can build, each with setup fee, per-piece
-//   price and lead time (a signed build listing; Medusa rechecks the fit).
+// - Service: sell it on its own, at a price per booking, with how many
+//   bookings are open; and/or describe the machines (capabilities, default
+//   prices, place), then tick the registered designs it can build, each with
+//   setup fee, per-piece price and lead time (a signed build listing; Medusa
+//   rechecks the fit).
 // - Product: put units on sale at a price per unit; restock or withdraw later.
 // - Design: publish what it takes to build it, so makers can offer it.
 // Every action is signed with the person's wallet; Medusa re-reads the resource
@@ -613,6 +615,103 @@ function BuildRow({
   );
 }
 
+// A service sold on its own: buyers book it at the seller's price, like a
+// product, and the seller marks each order delivered once performed.
+function ServiceSale({
+  market,
+  resource,
+  dash,
+  onDone,
+}: {
+  market: MarketClient;
+  resource: OwnedResource;
+  dash: SellerDashboard;
+  onDone: () => void;
+}) {
+  const { t } = useTranslation("common");
+  const [price, setPrice] = useState("");
+  const [bookings, setBookings] = useState("1");
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+  const listing = dash.listings.find(l => l.catalog_resource_id === resource.id);
+  const count = unitCount(bookings, 1, MAX_UNITS);
+  const submit = async () => {
+    if (badNumbers({ [t("Price (one booking)")]: price }).length || !(num(price) > 0))
+      return setMessage(t("Check these numbers: {{fields}}", { fields: t("Price (one booking)") }));
+    if (count === null) return setMessage(t("Enter a whole number from 1 to {{count}}.", { count: MAX_UNITS }));
+    setBusy(true);
+    setMessage(null);
+    const res = await market.listService(resource.id, num(price), count);
+    setBusy(false);
+    setMessage(
+      res.ok ? t("{{count}} bookings open.", { count: res.data.stock.available }) : stockRefusal(res.reason, t, true)
+    );
+    if (res.ok) onDone();
+  };
+  return (
+    <div className="p-5 flex flex-col gap-4 border-b border-ifr" data-testid="market-sell-service">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <div className="flex flex-col gap-1">
+          <h3 className="m-0 text-[20px]" style={heading}>
+            {t("Sell this service")}
+          </h3>
+          <p className="m-0 text-[14px] text-ifr-text-secondary max-w-[64ch]">
+            {t(
+              "Buyers book it at your price, on its own, with no product or design. You mark each order delivered once you have performed it."
+            )}
+          </p>
+        </div>
+        {listing?.stock ? (
+          <StatusChip tone={listing.stock.available > 0 ? "green" : "grey"} testid="market-service-listed">
+            {listing.stock.available > 0 ? t("On sale") : t("Fully booked")}
+          </StatusChip>
+        ) : (
+          <StatusChip tone="grey">{t("Not on sale")}</StatusChip>
+        )}
+      </div>
+      {listing?.stock ? (
+        <StockEditor
+          market={market}
+          listing={listing}
+          units={listingUnits(listing, dash.orders)}
+          service
+          onDone={onDone}
+        />
+      ) : (
+        <div className="flex flex-wrap items-end gap-4">
+          <Field
+            label={t("Price (one booking)")}
+            value={price}
+            onChange={setPrice}
+            suffix="EUR"
+            width={170}
+            testid="market-service-field-price"
+          />
+          <UnitStepper
+            label={t("Bookings open")}
+            value={bookings}
+            onChange={setBookings}
+            min={1}
+            max={MAX_UNITS}
+            disabled={busy}
+            testid="market-service-field-bookings"
+          />
+          <button
+            type="button"
+            className={primaryButton + " h-10"}
+            disabled={busy || !price || count === null}
+            onClick={submit}
+            data-testid="market-service-submit"
+          >
+            {busy ? t("Signing…") : t("Put this service on sale")}
+          </button>
+        </div>
+      )}
+      <Message text={message} testid="market-service-message" />
+    </div>
+  );
+}
+
 function ServiceCard({
   market,
   resource,
@@ -635,7 +734,8 @@ function ServiceCard({
   const latest = entries.sort((a, b) => b.revision - a.revision)[0];
   const registered = catalog.services.find(s => s.id === resource.id);
   const [form, setForm] = useState<FormState>(() => serviceForm(latest?.document));
-  const [editing, setEditing] = useState(!latest);
+  // Machines are optional now that a service can be sold on its own.
+  const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const set = (k: string) => (v: string) => setForm(f => ({ ...f, [k]: v }));
@@ -673,23 +773,36 @@ function ServiceCard({
 
   return (
     <Panel className="flex flex-col">
+      <div className="px-5 pt-5">
+        <Link href={`/project/${resource.id}`}>
+          <a className="text-[18px] text-ifr-text-primary" style={heading}>
+            {resource.name}
+          </a>
+        </Link>
+      </div>
+      <ServiceSale market={market} resource={resource} dash={dash} onDone={onDone} />
       <div
         data-testid="market-offer-service"
         data-resource={resource.id}
         className="p-5 flex flex-col gap-4 border-b border-ifr"
       >
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <Link href={`/project/${resource.id}`}>
-            <a className="text-[18px] text-ifr-text-primary" style={heading}>
-              {resource.name}
-            </a>
-          </Link>
+          <div className="flex flex-col gap-1">
+            <h3 className="m-0 text-[20px]" style={heading}>
+              {t("Build designs for buyers")}
+            </h3>
+            <p className="m-0 text-[14px] text-ifr-text-secondary max-w-[64ch]">
+              {t(
+                "Optional: if your service makes things, describe your machines and offer to build published designs."
+              )}
+            </p>
+          </div>
           {latest ? (
             <StatusChip tone="green" testid="market-offer-registered">
               {t("On the marketplace")}
             </StatusChip>
           ) : (
-            <StatusChip tone="grey">{t("Step 1 of 2")}</StatusChip>
+            <StatusChip tone="grey">{t("Optional")}</StatusChip>
           )}
         </div>
         {cap && !editing ? (
@@ -729,7 +842,18 @@ function ServiceCard({
         ) : null}
         {/* The outcome stays visible once the card switches to its summary. */}
         {cap && !editing ? <Message text={message} testid="market-offer-message" /> : null}
-        {cap && !editing ? null : (
+        {!editing ? (
+          !cap ? (
+            <button
+              type="button"
+              className="self-start h-10 px-4 rounded-[6px] border border-ifr font-semibold text-[14px] bg-ifr-surface"
+              onClick={() => setEditing(true)}
+              data-testid="market-offer-machines"
+            >
+              {t("Describe your machines")}
+            </button>
+          ) : null
+        ) : (
           <>
             <p className="m-0 text-[14px] text-ifr-text-secondary">
               {t("Describe what your machines can do. Matching only uses these facts, never tags.")}
@@ -986,7 +1110,9 @@ const StartSelling: NextPageWithLayout = () => {
       }
     >
       {kind === "service"
-        ? t("A service is your workshop or fab lab: its machines decide which designs you can build.")
+        ? t(
+            "Sell a service on its own, at your price per booking, and optionally offer your machines to build designs."
+          )
         : kind === "product"
         ? t("Put the products you own on sale, as many units as you hold.")
         : t("Publish a design's build requirements so makers can offer to build it.")}
@@ -1007,8 +1133,8 @@ const StartSelling: NextPageWithLayout = () => {
             active={active === "service"}
             panelId="market-offer-panel"
             onClick={() => setTrack("service")}
-            title={t("I build things")}
-            subtitle={t("Offer your machines and the designs they fit")}
+            title={t("I offer services")}
+            subtitle={t("Sell a service on its own, or build designs")}
             count={owned ? byKind.service.length : undefined}
             icon={
               <svg

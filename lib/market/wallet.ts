@@ -74,6 +74,7 @@ export const SELLER_OPS = [
   "catalog.service.register",
   "catalog.build.list",
   "commerce.listing.live.create",
+  "commerce.listing.service.create",
   "commerce.listing.publish",
   "commerce.listing.checkout.setup",
   "commerce.listing.stock",
