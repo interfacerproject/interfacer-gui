@@ -782,5 +782,22 @@
   "No maker has listed a build yet": "Aucun maker ne propose encore de le fabriquer",
   "The marketplace is offline: nothing shows as on sale for now.": "La place de marché est injoignable : rien n'apparaît en vente pour l'instant.",
   "From {{price}}": "À partir de {{price}}",
-  "Buildable": "Fabricables"
+  "Buildable": "Fabricables",
+  "I'm buying for a company": "J'achète pour une entreprise",
+  "The seller receives these details with the order, checks the VAT number and sends you the invoice. The price stays the same.": "Le vendeur reçoit ces informations avec la commande, vérifie le numéro de TVA et vous envoie la facture. Le prix ne change pas.",
+  "Company name": "Raison sociale",
+  "VAT number": "Numéro de TVA",
+  "An EU VAT number of the billing country, with or without its country code.": "Un numéro de TVA UE du pays de facturation, avec ou sans le code pays.",
+  "The billing address is the delivery address": "L'adresse de facturation est l'adresse de livraison",
+  "Billing address": "Adresse de facturation",
+  "Enter the company name.": "Saisissez la raison sociale.",
+  "Check the company name: one line, up to 200 characters.": "Vérifiez la raison sociale : une seule ligne, 200 caractères au maximum.",
+  "Enter the company's VAT number.": "Saisissez le numéro de TVA de l'entreprise.",
+  "Check the VAT number: it doesn't look like an EU VAT number of the billing country (for example IT12345678901).": "Vérifiez le numéro de TVA : il ne ressemble pas à un numéro de TVA UE du pays de facturation (par exemple FR12345678901).",
+  "The VAT number must be from the country of the billing address.": "Le numéro de TVA doit être celui du pays de l'adresse de facturation.",
+  "Fill in the billing address.": "Remplissez l'adresse de facturation.",
+  "Ship to and invoice {{company}}": "Livraison et facture à {{company}}",
+  "Ship to": "Livrer à",
+  "Invoice to": "Facturer à",
+  "Check the VAT number before you issue the invoice:": "Vérifiez le numéro de TVA avant d'émettre la facture :"
 }

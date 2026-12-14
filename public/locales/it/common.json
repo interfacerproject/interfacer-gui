@@ -782,5 +782,22 @@
   "No maker has listed a build yet": "Nessun maker offre ancora di costruirlo",
   "The marketplace is offline: nothing shows as on sale for now.": "Il marketplace non è raggiungibile: per ora nulla risulta in vendita.",
   "From {{price}}": "Da {{price}}",
-  "Buildable": "Costruibili"
+  "Buildable": "Costruibili",
+  "I'm buying for a company": "Acquisto per un'azienda",
+  "The seller receives these details with the order, checks the VAT number and sends you the invoice. The price stays the same.": "Il venditore riceve questi dati con l'ordine, verifica la partita IVA e ti invia la fattura. Il prezzo non cambia.",
+  "Company name": "Ragione sociale",
+  "VAT number": "Partita IVA",
+  "An EU VAT number of the billing country, with or without its country code.": "Una partita IVA UE del paese di fatturazione, con o senza il prefisso del paese (es. IT).",
+  "The billing address is the delivery address": "L'indirizzo di fatturazione è quello di consegna",
+  "Billing address": "Indirizzo di fatturazione",
+  "Enter the company name.": "Inserisci la ragione sociale.",
+  "Check the company name: one line, up to 200 characters.": "Controlla la ragione sociale: una sola riga, al massimo 200 caratteri.",
+  "Enter the company's VAT number.": "Inserisci la partita IVA dell'azienda.",
+  "Check the VAT number: it doesn't look like an EU VAT number of the billing country (for example IT12345678901).": "Controlla la partita IVA: non sembra una partita IVA UE del paese di fatturazione (per esempio IT12345678901).",
+  "The VAT number must be from the country of the billing address.": "La partita IVA deve essere del paese dell'indirizzo di fatturazione.",
+  "Fill in the billing address.": "Compila l'indirizzo di fatturazione.",
+  "Ship to and invoice {{company}}": "Spedizione e fattura a {{company}}",
+  "Ship to": "Spedisci a",
+  "Invoice to": "Fattura a",
+  "Check the VAT number before you issue the invoice:": "Verifica la partita IVA prima di emettere la fattura:"
 }

@@ -23,6 +23,7 @@ import {
   MarketError,
   MatchResult,
   CaseKind,
+  CheckoutAddress,
   MarketPaymentSession,
   MarketRefund,
   OnboardResult,
@@ -45,6 +46,7 @@ type CartView = {
 };
 
 import type { BuyerWallet, PreparedOperation } from "./wallet";
+import { PRIVATE_BILLING } from "./vat";
 
 // Real payments (Stripe direct charges): the payment is made on the SELLER's
 // Stripe account. The page confirms it with Stripe.js (an authorization only;
@@ -355,16 +357,32 @@ export function createMarketClient(opts: MarketClientOptions = {}) {
     country_code: "de",
   };
 
-  async function newCart(address: ShippingAddress = DEMO_ADDRESS): Promise<string> {
+  async function newCart(address: CheckoutAddress = DEMO_ADDRESS): Promise<string> {
     if (!scene) throw new MarketError("not_connected", 0);
+    const { billing, ...shipping } = address;
     const { cart } = await api<{ cart: { id: string } }>(url("store/carts"), {
       region_id: scene.context.region_id,
       sales_channel_id: scene.context.sales_channel_id,
       email: scene.email,
-      shipping_address: address,
+      shipping_address: shipping,
+      // A business buyer's company, VAT number and billing address (#961).
+      ...(billing ? { billing_address: billing } : {}),
     });
     const bound = await api<{ cart: { id: string } }>(url(`store/carts/${cart.id}/customer`), {});
     return bound.cart.id;
+  }
+
+  // A retry's cart (still open) gets what the buyer typed now, a corrected
+  // address or VAT number: the buyer signs what is on the cart. Never once the
+  // payment being confirmed is open on it (callers check). `billing: null`
+  // turns a business buyer back into a private one.
+  async function updateAddress(cartId: string, address?: CheckoutAddress) {
+    if (!address) return;
+    const { billing, ...shipping } = address;
+    await api(url(`store/carts/${cartId}`), {
+      shipping_address: shipping,
+      ...(billing ? { billing_address: billing } : billing === null ? { billing_address: PRIVATE_BILLING } : {}),
+    });
   }
 
   // A product's cart holds ONE line of the units being bought: added once, and
@@ -385,12 +403,15 @@ export function createMarketClient(opts: MarketClientOptions = {}) {
     kind: "stock" | "build",
     target: string,
     state: JourneyState,
-    address?: ShippingAddress
+    address?: CheckoutAddress
   ): Promise<Result<JourneyState & { amountCents: number }>> {
     try {
+      const fresh = !state.cartId;
       if (!state.cartId) state.cartId = await newCart(address);
       const { cart } = await api<{ cart: CartView }>(url(`store/carts/${state.cartId}`));
       if (cart.completed_at) throw new MarketError("cart_already_completed", 409);
+      // A payment opened earlier and never confirmed is replaced below.
+      if (!fresh && !state.authorized) await updateAddress(state.cartId, address);
       if (kind === "build") {
         await signed(
           url("market/build-orders"),
@@ -415,14 +436,16 @@ export function createMarketClient(opts: MarketClientOptions = {}) {
     kind: "stock" | "build",
     target: string,
     state: JourneyState,
-    address?: ShippingAddress,
+    address?: CheckoutAddress,
     pay?: PaymentConfirmation
   ): Promise<Result<JourneyState>> {
     try {
+      const fresh = !state.cartId;
       if (!state.cartId) state.cartId = await newCart(address);
       if (!state.orderId) {
         const { cart } = await api<{ cart: CartView }>(url(`store/carts/${state.cartId}`));
         if (!cart.completed_at) {
+          if (!fresh && !state.clientSecret && !state.authorized) await updateAddress(state.cartId, address);
           const provider = scene?.payments?.provider_id ?? SYSTEM_PROVIDER;
           // Stripe: preparePayment() already filled the cart.
           if (provider === SYSTEM_PROVIDER && kind === "build") {

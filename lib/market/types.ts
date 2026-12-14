@@ -230,6 +230,41 @@ export interface ShippingAddress {
   phone?: string;
 }
 
+// A business buyer's billing address (#961): Medusa's native address, the
+// company in `company` and the VAT number in `metadata.vat_number`. Medusa
+// copies it onto the order and the buyer signs it with the order.
+export interface BillingAddress {
+  first_name: string;
+  last_name: string;
+  company: string;
+  address_1: string;
+  city: string;
+  postal_code: string;
+  country_code: string;
+  metadata: { vat_number: string };
+}
+
+// What the checkout puts on the cart: where it goes and, for a business buyer,
+// the billing address (null clears an earlier one).
+export type CheckoutAddress = ShippingAddress & { billing?: BillingAddress | null };
+
+// A business buyer as the seller sees it (medusa: buyerDetails).
+export interface BusinessBuyer {
+  company: string;
+  vat_number: string;
+  first_name: string;
+  last_name: string;
+  address_1: string;
+  postal_code: string;
+  city: string;
+  country_code: string;
+}
+
+export interface BuyerDetails {
+  delivery: Partial<ShippingAddress> | null;
+  business: BusinessBuyer | null;
+}
+
 export interface Receipt {
   id: string;
   action: string;
@@ -429,6 +464,8 @@ export interface SellerOrder {
   // Refunds done on this order (medusa: refunded_eur).
   refunded_eur?: number;
   open_case?: OpenCase | null;
+  // Where to ship and, for a business buyer, whom to invoice.
+  buyer?: BuyerDetails;
 }
 
 export interface SellerDashboard {

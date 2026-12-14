@@ -19,6 +19,7 @@ import { useInBoxContext } from "hooks/useInBox";
 import { useMarketClient } from "hooks/useMarketClient";
 import { useMarketResources } from "hooks/useMarketResources";
 import type {
+  CheckoutAddress,
   JourneyState,
   MatchEntry,
   Requirements,
@@ -29,6 +30,7 @@ import type {
 import type { PaymentConfirmation } from "lib/market/client";
 import { mountPayment, resumeConfirmation, type MountedPayment } from "lib/market/stripe";
 import { eur, eurCents, onhandRefusal, processLabel, unitCount } from "lib/market/format";
+import { businessBilling, normalizeVat, vatProblem, type BusinessForm } from "lib/market/vat";
 import UnitStepper from "components/market/UnitStepper";
 import { newOrderNotice, sendMarketNotice } from "lib/market/notify";
 import { Avatar, Drawing, MarketNotice, Panel, TypeChip, heading, primaryButton } from "components/market/ui";
@@ -54,6 +56,13 @@ const EMPTY: ShippingAddress = {
   postal_code: "",
   country_code: "it",
   phone: "",
+};
+
+const NO_BUSINESS: BusinessForm = {
+  company: "",
+  vat_number: "",
+  same_as_delivery: true,
+  billing: { first_name: "", last_name: "", address_1: "", postal_code: "", city: "", country_code: "it" },
 };
 
 const COUNTRIES = ["at", "be", "de", "dk", "es", "fi", "fr", "gr", "ie", "it", "nl", "pl", "pt", "se"];
@@ -82,7 +91,17 @@ const REASONS: Record<string, string> = {
   card_declined: "Your card was declined. Nothing was charged.",
   payment_details_invalid: "Check your payment details.",
   stripe_unavailable: "The payment form could not load. Check your connection and try again.",
+  // A business buyer's details (#961): checked here and again by the marketplace.
+  company_name_required: "Enter the company name.",
+  company_name_invalid: "Check the company name: one line, up to 200 characters.",
+  vat_number_required: "Enter the company's VAT number.",
+  vat_number_invalid:
+    "Check the VAT number: it doesn't look like an EU VAT number of the billing country (for example IT12345678901).",
+  vat_country_mismatch: "The VAT number must be from the country of the billing address.",
+  billing_address_required: "Fill in the billing address.",
 };
+
+const VAT_REASONS = ["vat_number_required", "vat_number_invalid", "vat_country_mismatch"];
 
 function journeyKey(item: { kind: string; id: string }) {
   return `market:checkout:${item.kind}:${item.id}`;
@@ -103,6 +122,9 @@ const Checkout: NextPageWithLayout = () => {
   const [item, setItem] = useState<Item | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [address, setAddress] = useState<ShippingAddress>(EMPTY);
+  // Buying for a company: company name, VAT number, billing address (#961).
+  const [business, setBusiness] = useState(false);
+  const [company, setCompany] = useState<BusinessForm>(NO_BUSINESS);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [payments, setPayments] = useState<ScenePayments | null>(null);
@@ -200,11 +222,37 @@ const Checkout: NextPageWithLayout = () => {
       /* per-browser convenience only */
     }
   };
-  const cleanAddress = () => {
+  // The cart's addresses, or null (and the reason shown) when the business
+  // details need fixing. The seller checks the VAT number and invoices.
+  const cleanAddress = (): CheckoutAddress | null => {
     const clean: ShippingAddress = { ...address, country_code: address.country_code.toLowerCase() };
     if (!clean.phone) delete clean.phone;
-    return clean;
+    if (!business) return { ...clean, billing: null };
+    const billing = businessBilling(company, clean);
+    if ("problem" in billing) {
+      setError(billing.problem);
+      return null;
+    }
+    return { ...clean, billing: billing.billing };
   };
+  const companyField = (key: "company" | "vat_number") => ({
+    disabled: !!session,
+    value: company[key],
+    onChange: (e: { target: { value: string } }) => setCompany(c => ({ ...c, [key]: e.target.value })),
+  });
+  const billingField = (key: keyof BusinessForm["billing"]) => ({
+    disabled: !!session,
+    value: company.billing[key],
+    onChange: (e: { target: { value: string } }) =>
+      setCompany(c => ({ ...c, billing: { ...c.billing, [key]: e.target.value } })),
+  });
+  const billingCountry = company.same_as_delivery ? address.country_code : company.billing.country_code;
+  // Shown as the marketplace stores it once it is well formed (IT12345678901).
+  const tidyVat = () =>
+    setCompany(c => {
+      const vat = c.vat_number.trim() ? normalizeVat(c.vat_number, billingCountry) : "";
+      return vatProblem(vat, billingCountry) ? c : { ...c, vat_number: vat };
+    });
 
   // Stripe, step 1: the server opens the payment on the seller's own Stripe
   // account (with Interfacer's commission); then the form can be shown.
@@ -226,7 +274,9 @@ const Checkout: NextPageWithLayout = () => {
       }
       state.quantity = count;
     }
-    const res = await client.preparePayment(item.kind, target, state, cleanAddress());
+    const addresses = cleanAddress();
+    if (!addresses) return setBusy(false);
+    const res = await client.preparePayment(item.kind, target, state, addresses);
     saveJourney(res.ok ? res.data : state);
     setBusy(false);
     if (!res.ok) return setError(res.reason);
@@ -318,7 +368,9 @@ const Checkout: NextPageWithLayout = () => {
         : (secret: string) => payment!.confirm(secret, back.toString());
       pay = { confirm, save: saveJourney };
     }
-    const res = await client.purchase(item.kind, target, state, cleanAddress(), pay);
+    const addresses = cleanAddress();
+    if (!addresses) return setBusy(false);
+    const res = await client.purchase(item.kind, target, state, addresses, pay);
     saveJourney(res.ok ? res.data : state);
     if (!res.ok) {
       setBusy(false);
@@ -451,6 +503,143 @@ const Checkout: NextPageWithLayout = () => {
                     ? t("{{maker}} will contact you to arrange pickup or delivery.", { maker: sellerName })
                     : t("The seller ships to this address.")}
                 </p>
+              </Panel>
+
+              <Panel className="p-5 flex flex-col gap-4">
+                <label className="flex items-center gap-2.5 text-[15px] font-semibold">
+                  <input
+                    type="checkbox"
+                    className="w-[18px] h-[18px]"
+                    checked={business}
+                    disabled={!!session}
+                    onChange={e => setBusiness(e.target.checked)}
+                    data-testid="market-checkout-business-toggle"
+                  />
+                  {t("I'm buying for a company")}
+                </label>
+                {business ? (
+                  <>
+                    <p className="m-0 text-[13px] text-ifr-text-secondary">
+                      {t(
+                        "The seller receives these details with the order, checks the VAT number and sends you the invoice. The price stays the same."
+                      )}
+                    </p>
+                    <div className="grid gap-3" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))" }}>
+                      <label className="flex flex-col gap-1.5" style={{ gridColumn: "1 / -1" }}>
+                        {label(t("Company name"))}
+                        <input
+                          required
+                          maxLength={200}
+                          autoComplete="organization"
+                          className={inputClass}
+                          data-testid="market-checkout-company"
+                          {...companyField("company")}
+                        />
+                      </label>
+                      <label className="flex flex-col gap-1.5" style={{ gridColumn: "1 / -1" }}>
+                        {label(t("VAT number"))}
+                        <input
+                          required
+                          autoComplete="off"
+                          spellCheck={false}
+                          placeholder={`${(billingCountry === "gr" ? "el" : billingCountry).toUpperCase()}…`}
+                          aria-invalid={!!error && VAT_REASONS.includes(error)}
+                          aria-describedby="market-vat-hint"
+                          className={inputClass}
+                          data-testid="market-checkout-vat"
+                          onBlur={tidyVat}
+                          {...companyField("vat_number")}
+                        />
+                        <span id="market-vat-hint" className="text-[13px] font-normal text-ifr-text-secondary">
+                          {t("An EU VAT number of the billing country, with or without its country code.")}
+                        </span>
+                      </label>
+                    </div>
+                    <label className="flex items-center gap-2.5 text-[14px]">
+                      <input
+                        type="checkbox"
+                        className="w-[18px] h-[18px]"
+                        checked={company.same_as_delivery}
+                        disabled={!!session}
+                        onChange={e => setCompany(c => ({ ...c, same_as_delivery: e.target.checked }))}
+                        data-testid="market-checkout-same-billing"
+                      />
+                      {t("The billing address is the delivery address")}
+                    </label>
+                    {company.same_as_delivery ? null : (
+                      <fieldset className="m-0 p-0 border-0 flex flex-col gap-3">
+                        <legend className="p-0 mb-3 text-[15px] font-semibold">{t("Billing address")}</legend>
+                        <div
+                          className="grid gap-3"
+                          style={{ gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))" }}
+                        >
+                          <label className="flex flex-col gap-1.5">
+                            {label(t("First name"), false)}
+                            <input
+                              autoComplete="billing given-name"
+                              className={inputClass}
+                              {...billingField("first_name")}
+                            />
+                          </label>
+                          <label className="flex flex-col gap-1.5">
+                            {label(t("Last name"), false)}
+                            <input
+                              autoComplete="billing family-name"
+                              className={inputClass}
+                              {...billingField("last_name")}
+                            />
+                          </label>
+                          <label className="flex flex-col gap-1.5" style={{ gridColumn: "1 / -1" }}>
+                            {label(t("Street and number"))}
+                            <input
+                              required
+                              autoComplete="billing address-line1"
+                              className={inputClass}
+                              data-testid="market-billing-address"
+                              {...billingField("address_1")}
+                            />
+                          </label>
+                          <label className="flex flex-col gap-1.5">
+                            {label(t("Postal code"))}
+                            <input
+                              required
+                              autoComplete="billing postal-code"
+                              className={inputClass}
+                              data-testid="market-billing-postal"
+                              {...billingField("postal_code")}
+                            />
+                          </label>
+                          <label className="flex flex-col gap-1.5">
+                            {label(t("City"))}
+                            <input
+                              required
+                              autoComplete="billing address-level2"
+                              className={inputClass}
+                              data-testid="market-billing-city"
+                              {...billingField("city")}
+                            />
+                          </label>
+                          <label className="flex flex-col gap-1.5">
+                            {label(t("Country"))}
+                            <select
+                              required
+                              autoComplete="billing country"
+                              className={inputClass}
+                              data-testid="market-billing-country"
+                              {...billingField("country_code")}
+                            >
+                              {COUNTRIES.map(c => (
+                                <option key={c} value={c}>
+                                  {c.toUpperCase()}
+                                </option>
+                              ))}
+                            </select>
+                          </label>
+                        </div>
+                      </fieldset>
+                    )}
+                  </>
+                ) : null}
               </Panel>
 
               <Panel className="p-5 flex flex-col gap-3">
