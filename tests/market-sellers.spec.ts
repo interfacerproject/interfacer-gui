@@ -255,15 +255,16 @@ test.describe("live marketplace with real sellers", () => {
     await sellerPage.getByTestId("market-track-design").click();
     await expect(sellerPage.locator(`[data-resource="${design}"]`)).toHaveCount(0);
 
-    // Anyone can browse: the catalogue shows the unit and the buildable design.
+    // Anyone can browse: the catalog, narrowed to what is on sale, shows the
+    // unit with its price and the design with its one maker.
     const buyerPage = await as(browser, buyer);
-    await buyerPage.goto("/market");
-    await expect(buyerPage.locator(`[data-testid="market-product"][data-resource="${product}"]`)).toBeVisible({
+    await buyerPage.goto("/products?sale=on");
+    await expect(buyerPage.locator(`[data-testid="catalog-offer"][data-resource="${product}"]`)).toBeVisible({
       timeout: 30000,
     });
-    await buyerPage.getByTestId("market-view-build").click();
-    const designCard = buyerPage.locator(`[data-testid="market-design"][data-resource="${design}"]`);
-    await expect(designCard.getByTestId("market-design-makers")).toHaveText("1 maker", { timeout: 30000 });
+    await buyerPage.goto("/designs?sale=on");
+    const designOffer = buyerPage.locator(`[data-testid="catalog-offer"][data-resource="${design}"]`);
+    await expect(designOffer.getByTestId("catalog-offer-status")).toHaveText("1 maker", { timeout: 30000 });
 
     // Ready-made: the product page's Buy block → checkout, signed by the buyer.
     const login = buyerPage.waitForResponse(
@@ -437,7 +438,7 @@ test.describe("live marketplace with real sellers", () => {
     );
     for (const [page, path, name] of [
       [sellerPage, "/market/selling", "selling"],
-      [buyerPage, "/market", "catalogue"],
+      [buyerPage, "/products?sale=on", "catalogue"],
       [buyerPage, `/market/orders/${buildOrder}`, "order"],
     ] as const) {
       await page.setViewportSize({ width: 390, height: 844 });

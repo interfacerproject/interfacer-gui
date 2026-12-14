@@ -8,7 +8,7 @@ import { extractUserTagValues } from "lib/tagging";
 import { EconomicResource } from "lib/types";
 import { useTranslation } from "next-i18next";
 import Link from "next/link";
-import React from "react";
+import React, { ReactNode } from "react";
 import CardPriceRow from "./previewCommerce/CardPriceRow";
 import BrUserAvatar from "./brickroom/BrUserAvatar";
 import EntityTypeIcon from "./EntityTypeIcon";
@@ -23,6 +23,8 @@ interface ProjectCardNewProps {
   forcedType?: ProjectType;
   /** When set, overrides the card's link target (LOSH entries live under /resource/). */
   href?: string;
+  /** The marketplace line (price, availability), when this resource is on sale. */
+  offer?: ReactNode;
 }
 
 const entityTypeColors: Record<string, string> = {
@@ -77,7 +79,7 @@ function detectServiceType(classifiedAs: string[]): string | undefined {
   return undefined;
 }
 
-export default function ProjectCardNew({ project, forcedType, href }: ProjectCardNewProps) {
+export default function ProjectCardNew({ project, forcedType, href, offer }: ProjectCardNewProps) {
   const { t } = useTranslation("common");
 
   const projectType = forcedType ?? getProjectType(project);
@@ -212,6 +214,7 @@ export default function ProjectCardNew({ project, forcedType, href }: ProjectCar
             {/* DESIGN footer */}
             {projectType === ProjectType.DESIGN && (
               <>
+                {offer}
                 {requirements && (
                   <div className="border-t border-ifr pt-2 flex items-start gap-2">
                     <svg className="w-4 h-4 text-ifr-text-secondary mt-0.5 shrink-0" fill="none" viewBox="0 0 16 16">
@@ -262,7 +265,7 @@ export default function ProjectCardNew({ project, forcedType, href }: ProjectCar
             {/* PRODUCT footer */}
             {projectType === ProjectType.PRODUCT && (
               <>
-                <CardPriceRow />
+                {offer ?? <CardPriceRow />}
                 {project.metadata?.basedOnDesign && (
                   <div className="border-t border-ifr pt-2 flex items-center gap-1.5">
                     <EntityTypeIcon type={ProjectType.DESIGN} size="small" fill="var(--ifr-green)" />

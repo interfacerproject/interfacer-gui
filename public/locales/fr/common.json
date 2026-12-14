@@ -776,5 +776,11 @@
   "Licenses": "Licences",
   "Licensed by {{licensor}}": "Sous licence de {{licensor}}",
   "How you can use, change and share it": "Comment vous pouvez l'utiliser, le modifier et le partager",
-  "Not stated by the source": "Non indiquée par la source"
+  "Not stated by the source": "Non indiquée par la source",
+  "Not on sale": "Pas en vente",
+  "A maker can build it": "Un maker peut le fabriquer",
+  "No maker has listed a build yet": "Aucun maker ne propose encore de le fabriquer",
+  "The marketplace is offline: nothing shows as on sale for now.": "La place de marché est injoignable : rien n'apparaît en vente pour l'instant.",
+  "From {{price}}": "À partir de {{price}}",
+  "Buildable": "Fabricables"
 }

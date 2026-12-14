@@ -8,6 +8,25 @@ Earlier pins (2026-10-27): backend `8018cb4`, GUI `f76a53e`; PR #1 and #922 desc
 label `workstream:authz-integration`, Zenflows issue #74 table, checkpoint comments on
 #921, #84, SDK #7 and #74. Bilingual review snapshot: backend `docs/review/README.md`.
 
+## 2026-12-14 — the catalog is the marketplace
+
+The separate `/market` catalogue repeated the catalog, so it is gone: `/products`
+and `/designs` get a **Marketplace** facet (All / On sale / Not on sale; for designs
+All / A maker can build it / No maker yet, URL `?sale=on|off`) that combines with
+every other filter. On-sale cards show the price and stock (products) or the
+cheapest build and the number of makers (designs); the hero counts what is on sale.
+
+- On sale = a published Medusa listing with stock left (`lib/market/sale.ts`);
+  for designs, an active, compatible build listing.
+- The catalog query narrows with `id` and, for "not on sale", leaves them out with
+  `notId`, a new Zenflows filter (zenflows `feat/resource-not-id-filter`). Both
+  lists stop at 128 ids (Zenflows' limit).
+- `/market` → `/products?sale=on`, `/market?view=build` and `/market/build` →
+  `/designs?sale=on`. The Marketplace entry left the topbar and menu; My orders and
+  Selling stay.
+- `tests/catalog-sale.spec.ts` (`CATALOG_E2E=1`) clicks every catalog filter and
+  checks each total against Zenflows, and All = On sale + Not on sale.
+
 ## 2026-11-09 — the marketplace inside the app (Beads `interfacer-gui-5q3`)
 
 Design: Claude Design canvas https://claude.ai/artifact/5cdcPtwAUCZAbFsDGsHPFn.
@@ -61,7 +80,7 @@ Standalone Medusa keeps the original fixture demo (`tests/market.spec.ts`,
     - register a service's capabilities, fixed prices and location (versioned
       documents);
     - list one unit of a product.
-    All signed with the wallet.
+      All signed with the wallet.
   - `/market/sales` is the seller console: orders on my listings and services,
     "Mark delivered / produced" signed with my wallet, and receipts with their
     Zenflows sync state.
@@ -127,8 +146,8 @@ cd interfacer-gui-medusa && pnpm exec next dev -p 3002
     destination;
   - proof replay, the dev signer and a foreign-order prepare are refused;
   - no overflow at 390 px.
-  It passes with Zenflows enforcement off and **on**. Ordinary GUI pages (home,
-  projects, profile) load without Zenflows errors under enforcement.
+    It passes with Zenflows enforcement off and **on**. Ordinary GUI pages (home,
+    projects, profile) load without Zenflows errors under enforcement.
 - Backend: 50 unit tests, live fault proxy 8/8 + restart (both modes), real-actor
   probe, `test:all` 9/9 — see backend `TESTING.md` P7–P9.
 
