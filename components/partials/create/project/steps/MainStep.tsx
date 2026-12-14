@@ -10,12 +10,13 @@ import { useTranslation } from "next-i18next";
 import { Controller, useFormContext } from "react-hook-form";
 import { CreateProjectValues, useProjectType } from "../CreateProjectForm";
 
-import { type MainStepValues, mainStepDefaultValues, mainStepSchema } from "./MainStep.schema";
-export { type MainStepValues, mainStepDefaultValues, mainStepSchema };
+import { type MainStepValues, linkRequiredFor, mainStepDefaultValues, mainStepSchema } from "./MainStep.schema";
+export { type MainStepValues, linkRequiredFor, mainStepDefaultValues, mainStepSchema };
 
 //
 
-export default function MainStep() {
+/** `creating`: the create form, where products and designs ask for the title only. */
+export default function MainStep({ creating = false }: { creating?: boolean }) {
   const { t } = useTranslation(["createProjectProps", "common"]);
   const projectType = useProjectType();
 
@@ -23,6 +24,8 @@ export default function MainStep() {
   const { errors } = formState;
 
   const isMachine = projectType === ProjectType.MACHINE;
+  const linkRequired = linkRequiredFor(projectType);
+  const showLink = !creating || linkRequired;
   const entityLabel = isMachine ? t("Machine") : t("Project");
   const entityLabelLower = isMachine ? t("machine") : t("project");
 
@@ -63,39 +66,41 @@ export default function MainStep() {
                 : t("A clear and concise name for your project that summarizes its purpose or main focus.")
             }
             error={errors.main?.title?.message}
-            requiredIndicator={isRequired(mainStepSchema(), "title")}
+            requiredIndicator={isRequired(mainStepSchema(linkRequired), "title")}
           />
         )}
       />
 
-      <Controller
-        control={control}
-        name="main.link"
-        render={({ field: { onChange, onBlur, name, value } }) => (
-          <TextField
-            type="text"
-            id={getIdFromFormName(name)}
-            name={name}
-            value={value}
-            autoComplete="off"
-            onChange={onChange}
-            onBlur={onBlur}
-            placeholder={"projectsite.com/info"}
-            label={isMachine ? t("Machine data") : t("Project data")}
-            helpText={
-              isMachine
-                ? t(
-                    "Add here a link to the repository or page where the machine's files or description are contained. The link will be visible in the machine page."
-                  )
-                : t(
-                    "Add here a link to the repository or page where the projects files or description are contained. The link will be visible in the project page."
-                  )
-            }
-            error={errors.main?.link?.message}
-            requiredIndicator={isRequired(mainStepSchema(), "link")}
-          />
-        )}
-      />
+      {showLink && (
+        <Controller
+          control={control}
+          name="main.link"
+          render={({ field: { onChange, onBlur, name, value } }) => (
+            <TextField
+              type="text"
+              id={getIdFromFormName(name)}
+              name={name}
+              value={value}
+              autoComplete="off"
+              onChange={onChange}
+              onBlur={onBlur}
+              placeholder={"projectsite.com/info"}
+              label={isMachine ? t("Machine data") : t("Project data")}
+              helpText={
+                isMachine
+                  ? t(
+                      "Add here a link to the repository or page where the machine's files or description are contained. The link will be visible in the machine page."
+                    )
+                  : t(
+                      "Add here a link to the repository or page where the projects files or description are contained. The link will be visible in the project page."
+                    )
+              }
+              error={errors.main?.link?.message}
+              requiredIndicator={isRequired(mainStepSchema(linkRequired), "link")}
+            />
+          )}
+        />
+      )}
 
       <BrMdEditor
         id="main-description"
@@ -132,7 +137,7 @@ export default function MainStep() {
                     lineHeight: "24px",
                   }}
                 >
-                  {t("Complexity of this project")} <span style={{ color: "var(--ifr-red)" }}>*</span>
+                  {t("Complexity of this project")}
                 </div>
                 <RangeSlider
                   id="main-complexity"

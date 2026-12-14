@@ -33,6 +33,8 @@ export type ProjectSection = {
   orderByType?: Partial<Record<ProjectType, number>>;
   /** Hide the nav entry for a project type (section still renders). */
   hideInNavByType?: Partial<Record<ProjectType, boolean>>;
+  /** Not asked when creating these project types (edit pages still have it). */
+  notOnCreate?: Array<ProjectType>;
 };
 
 export const projectSections: Array<ProjectSection> = [
@@ -42,13 +44,12 @@ export const projectSections: Array<ProjectSection> = [
     id: "importDesign",
     component: <ImportDesignStep />,
     for: [ProjectType.DESIGN],
-    required: [ProjectType.DESIGN],
     orderByType: { [ProjectType.DESIGN]: 10 },
   },
   {
     navLabel: "General info",
     id: "main",
-    component: <MainStep />,
+    component: <MainStep creating />,
     required: [ProjectType.PRODUCT, ProjectType.SERVICE, ProjectType.DESIGN, ProjectType.MACHINE],
     editPage: "edit",
     orderByType: { [ProjectType.DESIGN]: 20 },
@@ -58,8 +59,8 @@ export const projectSections: Array<ProjectSection> = [
     navLabel: "Design source",
     id: "linkedDesign",
     component: <LinkDesignStep />,
-    required: [ProjectType.PRODUCT],
     for: [ProjectType.PRODUCT],
+    notOnCreate: [ProjectType.PRODUCT],
   },
   {
     navLabel: "Specifications",
@@ -72,7 +73,8 @@ export const projectSections: Array<ProjectSection> = [
     navLabel: "Images",
     id: "images",
     component: <ImagesStep />,
-    required: [ProjectType.PRODUCT, ProjectType.SERVICE, ProjectType.DESIGN, ProjectType.MACHINE],
+    required: [ProjectType.SERVICE, ProjectType.MACHINE],
+    notOnCreate: [ProjectType.PRODUCT, ProjectType.DESIGN],
     editPage: "edit/images",
     orderByType: { [ProjectType.DESIGN]: 30 },
     hideInNavByType: { [ProjectType.DESIGN]: true },
@@ -126,7 +128,7 @@ export const projectSections: Array<ProjectSection> = [
     id: "declarations",
     component: <DeclarationsStep />,
     for: [ProjectType.PRODUCT],
-    required: [ProjectType.PRODUCT],
+    notOnCreate: [ProjectType.PRODUCT],
     editPage: "edit/declarations",
   },
   {
@@ -194,6 +196,12 @@ export function getSectionsByProjectType(projectType: ProjectType): Array<Projec
       // Stable fallback to declaration order
       return projectSections.indexOf(a) - projectSections.indexOf(b);
     });
+}
+
+// What the create form asks: products and designs need a title only; their
+// images, design source and certifications are added later from the edit pages.
+export function getCreateSectionsByProjectType(projectType: ProjectType): Array<ProjectSection> {
+  return getSectionsByProjectType(projectType).filter(section => !section.notOnCreate?.includes(projectType));
 }
 
 export function getEditSectionsByProjectType(projectType: ProjectType): Array<ProjectSection> {
