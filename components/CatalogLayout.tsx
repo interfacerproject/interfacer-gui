@@ -47,6 +47,13 @@ interface CatalogLayoutProps {
   /** Overrides where a card links to. Defaults to the project detail page. */
   cardHref?: (project: EconomicResource) => string;
   emptyHeading?: string;
+  /**
+   * The filters already rule everything out (e.g. "on sale" with nothing on
+   * sale): show the empty state without asking the catalog.
+   */
+  forceEmpty?: boolean;
+  /** The marketplace line for a card, when that resource is on sale. */
+  cardOffer?: (project: EconomicResource) => ReactNode;
   onDataLoaded?: (data: { totalCount: number; distinctPrimaryAccountableCount: number; loading: boolean }) => void;
 }
 
@@ -62,6 +69,8 @@ export default function CatalogLayout({
   filterReady,
   cardHref,
   emptyHeading,
+  forceEmpty = false,
+  cardOffer,
   onDataLoaded,
 }: CatalogLayoutProps) {
   const { t } = useTranslation("common");
@@ -128,7 +137,7 @@ export default function CatalogLayout({
 
   const { loading, data, fetchMore, refetch, variables, error } = useQuery<FetchInventoryQuery>(FETCH_RESOURCES, {
     variables: { last: 12, filter: effectiveFilter, orderBy },
-    skip: !isFilterReady,
+    skip: !isFilterReady || forceEmpty,
   });
 
   const { loadMore, showEmptyState, items, getHasNextPage } = useLoadMore({
@@ -140,18 +149,21 @@ export default function CatalogLayout({
   });
 
   // Treat "waiting for filter" as loading to avoid premature empty state
-  const isLoading = loading || !isFilterReady;
-  const projects = items;
-  const totalCount = data?.economicResources?.pageInfo?.totalCount || 0;
-  const distinctPrimaryAccountableCount = data?.economicResources?.pageInfo?.distinctPrimaryAccountableCount || 0;
-  const hasNext = !!getHasNextPage;
+  // A skipped query keeps the last result around: a forced-empty view must not show it.
+  const isLoading = !forceEmpty && (loading || !isFilterReady);
+  const projects = forceEmpty ? [] : items;
+  const totalCount = forceEmpty ? 0 : data?.economicResources?.pageInfo?.totalCount || 0;
+  const distinctPrimaryAccountableCount = forceEmpty
+    ? 0
+    : data?.economicResources?.pageInfo?.distinctPrimaryAccountableCount || 0;
+  const hasNext = !forceEmpty && !!getHasNextPage;
 
   // Notify parent of data changes
   React.useEffect(() => {
-    if (onDataLoaded && data?.economicResources?.pageInfo) {
+    if (onDataLoaded && (forceEmpty || data?.economicResources?.pageInfo)) {
       onDataLoaded({ totalCount, distinctPrimaryAccountableCount, loading: isLoading });
     }
-  }, [data, isLoading, onDataLoaded, totalCount, distinctPrimaryAccountableCount]);
+  }, [data, forceEmpty, isLoading, onDataLoaded, totalCount, distinctPrimaryAccountableCount]);
 
   return (
     <div className="flex flex-1 items-start min-w-0">
@@ -297,7 +309,7 @@ export default function CatalogLayout({
           )}
 
           {/* Error state */}
-          {error && (
+          {error && !forceEmpty && (
             <div className="bg-ifr-surface rounded-ifr-lg p-8 text-center border border-ifr">
               <h3
                 className="text-lg font-medium text-ifr-text-primary mb-2"
@@ -318,7 +330,7 @@ export default function CatalogLayout({
           )}
 
           {/* Empty state */}
-          {!isLoading && !error && (showEmptyState || !projects?.length) && (
+          {!isLoading && (forceEmpty || (!error && (showEmptyState || !projects?.length))) && (
             <EmptyState heading={emptyHeading || t("No projects match your filters")} />
           )}
 
@@ -333,7 +345,7 @@ export default function CatalogLayout({
                 }}
               >
                 {projects.map(({ node }: { node: EconomicResource }) => (
-                  <ProjectCardNew key={node.id} project={node} href={cardHref?.(node)} />
+                  <ProjectCardNew key={node.id} project={node} href={cardHref?.(node)} offer={cardOffer?.(node)} />
                 ))}
               </div>
 

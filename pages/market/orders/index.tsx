@@ -89,7 +89,7 @@ const MyOrders: NextPageWithLayout = () => {
           <MarketNotice
             title={t("No orders yet")}
             action={
-              <Link href="/market">
+              <Link href="/products?sale=on">
                 <a className="font-semibold">{t("Browse the marketplace")}</a>
               </Link>
             }

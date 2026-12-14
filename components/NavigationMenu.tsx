@@ -355,30 +355,6 @@ export default function NavigationMenu({ open, onClose }: NavigationMenuProps) {
             activeBg="var(--ifr-bg-hover)"
             activeTextColor="var(--ifr-text-primary)"
           />
-          {marketplaceEnabled && (
-            <NavItem
-              icon={
-                <svg
-                  width="18"
-                  height="18"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="var(--ifr-text-secondary)"
-                  strokeWidth="1.6"
-                  strokeLinejoin="round"
-                  aria-hidden="true"
-                >
-                  <path d="M5 8h14l-1.2 12H6.2L5 8z" />
-                  <path d="M9 8V6a3 3 0 0 1 6 0v2" />
-                </svg>
-              }
-              label={t("Marketplace")}
-              active={isActive("/market")}
-              onClick={() => handleNavigate("/market")}
-              activeBg="var(--ifr-bg-hover)"
-              activeTextColor="var(--ifr-text-primary)"
-            />
-          )}
 
           {/* Logged-in section */}
           {user && (

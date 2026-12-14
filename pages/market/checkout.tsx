@@ -362,7 +362,7 @@ const Checkout: NextPageWithLayout = () => {
     <div className="bg-ifr-profile min-h-full">
       <div className="max-w-[1180px] mx-auto px-4 md:px-10 pt-8 pb-20 flex flex-col gap-6">
         <nav aria-label={t("Breadcrumb")} className="text-[13px] text-ifr-text-secondary flex flex-wrap gap-2">
-          <Link href="/market">
+          <Link href="/products?sale=on">
             <a className="text-ifr-text-secondary">{t("Marketplace")}</a>
           </Link>
           <span aria-hidden="true">/</span>
@@ -377,7 +377,7 @@ const Checkout: NextPageWithLayout = () => {
             tone="error"
             title={t("This item can't be bought right now")}
             action={
-              <Link href="/market">
+              <Link href="/products?sale=on">
                 <a className="font-semibold">{t("Back to the marketplace")}</a>
               </Link>
             }

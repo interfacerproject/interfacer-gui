@@ -6,6 +6,7 @@ import { useTranslation } from "next-i18next";
 import { serverSideTranslations } from "next-i18next/serverSideTranslations";
 import { useCallback, useState } from "react";
 import useFilters from "../hooks/useFilters";
+import { useCatalogSale } from "../hooks/useCatalogSale";
 import { NextPageWithLayout } from "./_app";
 
 export async function getStaticProps({ locale }: any) {
@@ -20,6 +21,7 @@ export async function getStaticProps({ locale }: any) {
 const Products: NextPageWithLayout = () => {
   const { t } = useTranslation("common");
   const { productId, specsLoading } = useFilters();
+  const sale = useCatalogSale("product");
   const [totalCount, setTotalCount] = useState<number | null>(null);
   const [manufacturerCount, setManufacturerCount] = useState<number | null>(null);
 
@@ -41,6 +43,7 @@ const Products: NextPageWithLayout = () => {
   const filter = {
     conformsTo: productId ? [productId] : undefined,
     notCustodian: [process.env.NEXT_PUBLIC_LOSH_ID!],
+    ...sale.filter,
   };
 
   return (
@@ -53,12 +56,17 @@ const Products: NextPageWithLayout = () => {
         stats: (
           <>
             <HeroStatCard value={totalCount ?? "—"} label={t("Total Products")} />
+            {sale.enabled && <HeroStatCard value={sale.onSaleCount ?? "—"} label={t("On sale")} />}
             <HeroStatCard value={manufacturerCount ?? "—"} label={t("Manufacturers")} />
           </>
         ),
       }}
       searchPlaceholder={t("Search products, manufacturers, materials...")}
       filter={filter}
+      filterReady={!!productId && sale.ready}
+      forceEmpty={sale.empty}
+      emptyHeading={sale.mode === "on" ? t("Nothing on sale yet") : undefined}
+      cardOffer={sale.cardOffer}
       onDataLoaded={handleDataLoaded}
     />
   );

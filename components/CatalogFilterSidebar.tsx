@@ -10,6 +10,7 @@ import {
   LocationStar,
   Recycle,
   Settings,
+  ShoppingCart,
   Tag,
   Time,
   Tools,
@@ -19,6 +20,9 @@ import CheckboxFilter from "components/CheckboxFilter";
 import DualRangeSlider from "components/DualRangeSlider";
 import FilterSection from "components/FilterSection";
 import ToggleSwitch from "components/ToggleSwitch";
+import { useMarketOffers } from "hooks/useMarketOffers";
+import { marketplaceEnabled } from "lib/market/flag";
+import { SALE_QUERY_KEY, SaleMode, saleModeOf } from "lib/market/sale";
 import { FetchLocation, fetchLocation, lookupLocation } from "lib/fetchLocation";
 import {
   AVAILABILITY_OPTIONS,
@@ -40,6 +44,21 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 export type CatalogVariant = "designs" | "products" | "services";
 
 const COMPLEXITY_LABELS = COMPLEXITY_LEVELS.map(l => l.label);
+
+// The marketplace facet: products are on sale with stock left; designs are
+// "on sale" when a maker has listed a build of them.
+const SALE_OPTIONS: Partial<Record<CatalogVariant, Array<{ value: SaleMode; label: string }>>> = {
+  products: [
+    { value: "all", label: "All" },
+    { value: "on", label: "On sale" },
+    { value: "off", label: "Not on sale" },
+  ],
+  designs: [
+    { value: "all", label: "All" },
+    { value: "on", label: "A maker can build it" },
+    { value: "off", label: "No maker yet" },
+  ],
+};
 
 interface CatalogFilterSidebarProps {
   variant: CatalogVariant;
@@ -319,11 +338,62 @@ export default function CatalogFilterSidebar({
     router.push({ pathname: router.pathname }, undefined, { shallow: true });
   };
 
-  const hasActiveFilters = currentTags.length > 0 || !!router.query.q || hasActiveLocation;
+  // --- Marketplace (on sale) ---
+  const saleOptions = marketplaceEnabled ? SALE_OPTIONS[variant] : undefined;
+  const saleMode = saleOptions ? saleModeOf(router.query[SALE_QUERY_KEY]) : "all";
+  const market = useMarketOffers();
+  const setSaleMode = (mode: SaleMode) => {
+    const query = { ...router.query };
+    if (mode === "all") delete query[SALE_QUERY_KEY];
+    else query[SALE_QUERY_KEY] = mode;
+    router.push({ pathname: router.pathname, query }, undefined, { shallow: true });
+  };
+
+  const hasActiveFilters = currentTags.length > 0 || !!router.query.q || hasActiveLocation || saleMode !== "all";
 
   // Filter sections — identical in the inline column and the drawer.
   const sections = (
     <>
+      {saleOptions && (
+        <FilterSection
+          icon={<ShoppingCart size={16} />}
+          label={t("Marketplace")}
+          defaultOpen
+          badge={saleMode !== "all" ? 1 : undefined}
+        >
+          <fieldset className="m-0 p-0 border-0 flex flex-col gap-2.5" data-testid="catalog-sale-filter">
+            <legend className="sr-only">{t("Marketplace")}</legend>
+            {saleOptions.map(option => (
+              <label
+                key={option.value}
+                className="flex items-center gap-2 cursor-pointer text-ifr-text-primary"
+                style={{ fontFamily: "var(--ifr-font-body)", fontSize: "var(--ifr-fs-base)" }}
+              >
+                <input
+                  type="radio"
+                  name={`sale-${variant}`}
+                  value={option.value}
+                  checked={saleMode === option.value}
+                  onChange={() => setSaleMode(option.value)}
+                  className="w-4 h-4 shrink-0 cursor-pointer"
+                  style={{ accentColor: "var(--ifr-green)" }}
+                  data-testid={`catalog-sale-${option.value}`}
+                />
+                {t(option.label)}
+              </label>
+            ))}
+            {market.status === "error" && (
+              <p
+                className="m-0 text-ifr-text-secondary"
+                style={{ fontSize: "var(--ifr-fs-sm)" }}
+                data-testid="catalog-sale-offline"
+              >
+                {t("The marketplace is offline: nothing shows as on sale for now.")}
+              </p>
+            )}
+          </fieldset>
+        </FilterSection>
+      )}
       {/* DESIGNS variant */}
       {variant === "designs" && (
         <>

@@ -71,11 +71,12 @@ function Topbar({ search = true, userMenu = true, cta, burger = true }: topbarPr
     [searchString, router]
   );
 
-  // Active nav link detection — exact catalog matching, no fallback
-  const isDesigns = path === "/designs" || path.startsWith("/designs/");
-  const isProducts = path === "/products" || path.startsWith("/products/");
-  const isServices = path === "/services" || path.startsWith("/services/");
-  const isMarket = path === "/market" || path.startsWith("/market?") || path.startsWith("/market/");
+  // Active nav link detection — exact catalog matching, no fallback. Filters
+  // live in the query string (?tags=, ?sale=on), so match the path alone.
+  const route = path.split(/[?#]/)[0];
+  const isDesigns = route === "/designs" || route.startsWith("/designs/");
+  const isProducts = route === "/products" || route.startsWith("/products/");
+  const isServices = route === "/services" || route.startsWith("/services/");
 
   return (
     <>
@@ -175,25 +176,6 @@ function Topbar({ search = true, userMenu = true, cta, burger = true }: topbarPr
                 {t("Services")}
               </a>
             </Link>
-            {marketplaceEnabled && (
-              <Link href="/market">
-                <a
-                  className={`no-underline whitespace-nowrap px-3 py-1.5 transition-colors ${
-                    isMarket
-                      ? "bg-[var(--ifr-green-bg)] text-[var(--ifr-green)]"
-                      : "text-[var(--ifr-text-primary)] hover:bg-[var(--ifr-bg-hover)]"
-                  }`}
-                  style={{
-                    fontFamily: "var(--ifr-font-body)",
-                    fontSize: "var(--ifr-fs-base)",
-                    fontWeight: isMarket ? "var(--ifr-fw-semibold)" : "var(--ifr-fw-medium)",
-                    borderRadius: "var(--ifr-radius-lg)",
-                  }}
-                >
-                  {t("Marketplace")}
-                </a>
-              </Link>
-            )}
           </nav>
         </div>
 
