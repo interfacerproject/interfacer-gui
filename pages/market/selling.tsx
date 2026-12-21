@@ -21,6 +21,7 @@ import { fulfilledNotice, sendMarketNotice } from "lib/market/notify";
 import { MarketHero, MarketNotice, Panel, StatusChip, TypeChip, heading, mono } from "components/market/ui";
 import { AfterSalePanel } from "components/market/AfterSalePanel";
 import { PayoutsPanel } from "components/market/PayoutsPanel";
+import { TaxProfilePanel } from "components/market/TaxProfilePanel";
 import { BuyerDetailsBlock } from "components/market/BuyerDetails";
 
 export async function getStaticProps({ locale }: { locale: string }) {
@@ -313,7 +314,7 @@ const Selling: NextPageWithLayout = () => {
                             </span>
                           )}
                           {o.buyer?.delivery || o.buyer?.business ? (
-                            <BuyerDetailsBlock buyer={o.buyer} open={step === "to_fulfil"} />
+                            <BuyerDetailsBlock buyer={o.buyer} open={step === "to_fulfil"} vat={o.vat} />
                           ) : null}
                           {o.paid ?? o.captured ? (
                             <span className="basis-full flex flex-wrap items-center gap-2">
@@ -356,6 +357,7 @@ const Selling: NextPageWithLayout = () => {
               <aside className="flex-[1_1_340px] min-w-0 flex flex-col gap-4">
                 {/* Only once connected: the panel reads the seller's account with the session token. */}
                 {dash ? <PayoutsPanel client={market} /> : null}
+                {dash ? <TaxProfilePanel client={market} /> : null}
                 <Panel>
                   <div className="px-[18px] py-4 flex justify-between items-baseline border-b border-[#e3e4e6]">
                     <h2 className="m-0 text-[17px]" style={heading}>

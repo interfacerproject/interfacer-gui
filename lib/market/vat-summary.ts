@@ -69,3 +69,42 @@ export function invoiceWording(vat: CartVat | null | undefined): { lang: string;
   const local = LOCAL_WORDING[(vat.seller_vat ?? "").slice(0, 2)];
   return local ? [...out, local] : out;
 }
+
+// Standard and reduced VAT rates (basis points) the seller can pick from, by
+// the prefix of their VAT number; any other rate can be typed.
+const RATES: Record<string, number[]> = {
+  AT: [2000, 1300, 1000],
+  BE: [2100, 1200, 600],
+  DE: [1900, 700],
+  ES: [2100, 1000, 400],
+  FR: [2000, 1000, 550, 210],
+  IT: [2200, 1000, 500, 400],
+  NL: [2100, 900],
+  PT: [2300, 1300, 600],
+};
+
+export function ratePresets(vatNumber: string): number[] {
+  return RATES[vatNumber.slice(0, 2).toUpperCase()] ?? [];
+}
+
+// "22" or "5,5" (percent) → basis points, 1..2700; null when it is not one.
+export function percentToBps(text: string): number | null {
+  const t = text.trim().replace(",", ".");
+  if (!/^\d{1,2}(\.\d{1,2})?$/.test(t)) return null;
+  const bps = Math.round(Number(t) * 100);
+  return bps >= 1 && bps <= 2700 ? bps : null;
+}
+
+// Why a business buyer paid VAT, as the seller reads it on the order.
+const SELLER_REASONS: Partial<Record<VatReason, string>> = {
+  same_country: "Buyer in your own country: VAT charged.",
+  xi: "Northern Ireland: VAT charged.",
+  shipping_country: "Not shipped to the country of the buyer's VAT number: VAT charged.",
+  vies_unavailable: "VIES did not answer at checkout: VAT charged.",
+  seller_vies_invalid: "VIES did not confirm your VAT number: VAT charged.",
+  buyer_vies_invalid: "VIES did not confirm the buyer's VAT number: VAT charged.",
+};
+
+export function sellerReason(reason: VatReason | null | undefined): string | null {
+  return (reason && SELLER_REASONS[reason]) || null;
+}

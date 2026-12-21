@@ -3,7 +3,14 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { invoiceWording, rateLabel, vatSummary } from "../../lib/market/vat-summary";
+import {
+  invoiceWording,
+  percentToBps,
+  ratePresets,
+  rateLabel,
+  sellerReason,
+  vatSummary,
+} from "../../lib/market/vat-summary";
 import type { CartVat } from "../../lib/market/types";
 
 const base: CartVat = {
@@ -90,4 +97,26 @@ test("invoice wording for the seller: only under reverse charge, in English and 
   assert.match(it[1].text, /art\. 41/);
   const nl = invoiceWording({ ...rc, seller_vat: "NL123456789B01" });
   assert.equal(nl.length, 1); // no local wording for this country yet: English only
+});
+
+test("the seller picks their rate from their country's VAT rates, or types another one", () => {
+  assert.deepEqual(ratePresets("IT12345678902"), [2200, 1000, 500, 400]);
+  assert.deepEqual(ratePresets("DE123456789"), [1900, 700]);
+  assert.deepEqual(ratePresets("LU12345678"), []);
+  assert.deepEqual(ratePresets(""), []);
+  assert.equal(percentToBps("22"), 2200);
+  assert.equal(percentToBps("5,5"), 550);
+  assert.equal(percentToBps("8.25"), 825);
+  assert.equal(percentToBps("0"), null);
+  assert.equal(percentToBps("27.5"), null);
+  assert.equal(percentToBps("abc"), null);
+  assert.equal(percentToBps("1.234"), null);
+});
+
+test("the seller reads why a business buyer was charged VAT", () => {
+  assert.equal(sellerReason(null), null);
+  assert.equal(sellerReason("private_buyer"), null);
+  assert.match(sellerReason("shipping_country")!, /shipped to/);
+  assert.match(sellerReason("seller_vies_invalid")!, /your VAT number/);
+  assert.match(sellerReason("buyer_vies_invalid")!, /buyer's VAT number/);
 });

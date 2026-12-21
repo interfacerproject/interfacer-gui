@@ -19,6 +19,7 @@ import { useInBoxContext } from "hooks/useInBox";
 import { useMarketClient } from "hooks/useMarketClient";
 import { useMarketResources } from "hooks/useMarketResources";
 import type {
+  CartVat,
   CheckoutAddress,
   JourneyState,
   MatchEntry,
@@ -31,6 +32,7 @@ import type { PaymentConfirmation } from "lib/market/client";
 import { mountPayment, resumeConfirmation, type MountedPayment } from "lib/market/stripe";
 import { eur, eurCents, onhandRefusal, processLabel, unitCount } from "lib/market/format";
 import { businessBilling, normalizeVat, vatProblem, type BusinessForm } from "lib/market/vat";
+import { vatSummary } from "lib/market/vat-summary";
 import UnitStepper from "components/market/UnitStepper";
 import { newOrderNotice, sendMarketNotice } from "lib/market/notify";
 import { Avatar, Drawing, MarketNotice, Panel, TypeChip, heading, primaryButton } from "components/market/ui";
@@ -257,6 +259,9 @@ const Checkout: NextPageWithLayout = () => {
   // Stripe, step 1: the server opens the payment on the seller's own Stripe
   // account (with Interfacer's commission); then the form can be shown.
   const [session, setSession] = useState<{ clientSecret: string; stripeAccount: string } | null>(null);
+  // The VAT treatment the server applied with the payment (#1008): what is charged.
+  const [vat, setVat] = useState<CartVat | null>(null);
+  const vatView = vatSummary(vat);
   const continueToPayment = async () => {
     if (!item) return;
     setBusy(true);
@@ -281,6 +286,7 @@ const Checkout: NextPageWithLayout = () => {
     setBusy(false);
     if (!res.ok) return setError(res.reason);
     setSession({ clientSecret: res.data.clientSecret!, stripeAccount: res.data.stripeAccount! });
+    setVat(res.data.vat);
   };
 
   // Stripe, step 2: the Payment Element for that payment.
@@ -375,7 +381,10 @@ const Checkout: NextPageWithLayout = () => {
     if (!res.ok) {
       setBusy(false);
       // A refused payment needs a fresh one: back to step 1.
-      if (stripe && !state.clientSecret) setSession(null);
+      if (stripe && !state.clientSecret) {
+        setSession(null);
+        setVat(null);
+      }
       return setError(res.reason);
     }
     try {
@@ -521,7 +530,7 @@ const Checkout: NextPageWithLayout = () => {
                   <>
                     <p className="m-0 text-[13px] text-ifr-text-secondary">
                       {t(
-                        "The seller receives these details with the order, checks the VAT number and sends you the invoice. The price stays the same."
+                        "The seller receives these details with the order and sends you the invoice. If the seller is VAT-registered in another EU country and VIES confirms both numbers, you pay the price without VAT (reverse charge): you see the amount before paying."
                       )}
                     </p>
                     <div className="grid gap-3" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))" }}>
@@ -812,13 +821,28 @@ const Checkout: NextPageWithLayout = () => {
                         </div>
                       </>
                     )}
+                    {vatView.rows.map(r => (
+                      <div key={r.label} className="flex justify-between gap-3" data-testid="market-checkout-vat-row">
+                        <dt className="text-ifr-text-secondary">{t(r.label, r.params)}</dt>
+                        <dd className="m-0">{eurCents(r.cents)}</dd>
+                      </div>
+                    ))}
                     <div className="flex justify-between gap-3 pt-2 border-t border-[#e3e4e6]">
                       <dt className="font-semibold text-[16px]">{t("Total")}</dt>
-                      <dd className="m-0 text-[22px]" style={heading}>
-                        {item.kind === "build" ? eurCents(item.match.quote.total_price_cents) : eur(total)}
+                      <dd className="m-0 text-[22px]" style={heading} data-testid="market-checkout-total">
+                        {vat
+                          ? eurCents(vat.charged_cents)
+                          : item.kind === "build"
+                          ? eurCents(item.match.quote.total_price_cents)
+                          : eur(total)}
                       </dd>
                     </div>
                   </dl>
+                  {vatView.note ? (
+                    <p className="m-0 text-[13px] text-ifr-text-secondary" data-testid="market-checkout-vat-note">
+                      {t(vatView.note)}
+                    </p>
+                  ) : null}
                 </div>
               </Panel>
               <div className="p-5 bg-ifr-dark text-ifr-text-inverse flex flex-col gap-3.5">
