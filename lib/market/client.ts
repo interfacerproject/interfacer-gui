@@ -23,6 +23,7 @@ import {
   MarketError,
   MatchResult,
   CaseKind,
+  CartVat,
   CheckoutAddress,
   MarketPaymentSession,
   MarketRefund,
@@ -33,10 +34,12 @@ import {
   Result,
   Scene,
   SellerDashboard,
+  SellerTaxProfile,
   ServiceData,
   ShippingAddress,
   StockChange,
   StoreProduct,
+  TaxProfileView,
 } from "./types";
 
 // What the checkout reads of a Medusa cart.
@@ -404,7 +407,7 @@ export function createMarketClient(opts: MarketClientOptions = {}) {
     target: string,
     state: JourneyState,
     address?: CheckoutAddress
-  ): Promise<Result<JourneyState & { amountCents: number }>> {
+  ): Promise<Result<JourneyState & { amountCents: number; vat: CartVat | null }>> {
     try {
       const fresh = !state.cartId;
       if (!state.cartId) state.cartId = await newCart(address);
@@ -424,7 +427,8 @@ export function createMarketClient(opts: MarketClientOptions = {}) {
       const session = await api<MarketPaymentSession>(url("market/store/payment"), { cartId: state.cartId });
       state.clientSecret = session.client_secret;
       state.stripeAccount = session.stripe_account;
-      return ok({ ...state, amountCents: session.amount_cents });
+      // The server's VAT treatment (#1008): the amount is the net under reverse charge.
+      return ok({ ...state, amountCents: session.amount_cents, vat: session.vat ?? null });
     } catch (e) {
       return fail(e);
     }
@@ -681,6 +685,36 @@ export function createMarketClient(opts: MarketClientOptions = {}) {
     }
   }
 
+  // --- VAT (#1008): the seller's registration and rate, signed by them ---
+
+  async function taxProfile(): Promise<Result<TaxProfileView>> {
+    try {
+      return ok(await api<TaxProfileView>(url("market/store/seller/tax-profile")));
+    } catch (e) {
+      return fail(e);
+    }
+  }
+
+  async function saveTaxProfile(profile: SellerTaxProfile): Promise<Result<TaxProfileView>> {
+    try {
+      const params = {
+        vat_registered: profile.vat_registered,
+        vat_number: profile.vat_registered ? profile.vat_number : null,
+        vat_rate_bps: profile.vat_registered ? profile.vat_rate_bps : null,
+      };
+      return ok(
+        await ownerSigned<TaxProfileView>(
+          url("market/store/seller/tax-profile"),
+          "commerce.seller.tax_profile",
+          params,
+          params
+        )
+      );
+    } catch (e) {
+      return fail(e);
+    }
+  }
+
   // --- after-sale: the order's buyer or seller ---
 
   async function aftersale(orderId: string): Promise<Result<AfterSaleView>> {
@@ -785,6 +819,8 @@ export function createMarketClient(opts: MarketClientOptions = {}) {
     setStock,
     payouts,
     onboardPayouts,
+    taxProfile,
+    saveTaxProfile,
     preparePayment,
     aftersale,
     openCase,

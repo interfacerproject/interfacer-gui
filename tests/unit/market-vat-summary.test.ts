@@ -1,0 +1,93 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Dyne.org foundation <foundation@dyne.org>.
+
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { invoiceWording, rateLabel, vatSummary } from "../../lib/market/vat-summary";
+import type { CartVat } from "../../lib/market/types";
+
+const base: CartVat = {
+  kind: "vat_included",
+  reason: "private_buyer",
+  rate_bps: 2200,
+  seller_vat: "IT12345678902",
+  buyer_vat: null,
+  vies: null,
+  lines: [
+    {
+      variant_id: "v1",
+      quantity: 2,
+      unit_gross_cents: 1995,
+      unit_net_cents: 1635,
+      unit_vat_cents: 360,
+      unit_charged_cents: 1995,
+    },
+  ],
+  gross_cents: 3990,
+  net_cents: 3270,
+  vat_cents: 720,
+  charged_cents: 3990,
+};
+const rc: CartVat = {
+  ...base,
+  kind: "reverse_charge",
+  reason: null,
+  buyer_vat: "DE123456784",
+  vies: { seller_check_id: "a", buyer_check_id: "b", request_identifier: "WAPI2", checked_at: "2026-12-21T10:00:00Z" },
+  charged_cents: 3270,
+};
+
+test("rates read as percentages", () => {
+  assert.equal(rateLabel(2200), "22%");
+  assert.equal(rateLabel(550), "5.5%");
+  assert.equal(rateLabel(1), "0.01%");
+});
+
+test("no treatment, or a seller without VAT: nothing to add to the summary", () => {
+  assert.deepEqual(vatSummary(null), { rows: [], note: null });
+  assert.deepEqual(
+    vatSummary({ ...base, kind: "none", reason: "seller_not_registered", rate_bps: null, vat_cents: 0 }),
+    {
+      rows: [],
+      note: null,
+    }
+  );
+});
+
+test("VAT included: one 'of which VAT' row; a private buyer gets no note", () => {
+  assert.deepEqual(vatSummary(base), {
+    rows: [{ label: "of which VAT {{rate}}", params: { rate: "22%" }, cents: 720 }],
+    note: null,
+  });
+});
+
+test("reverse charge: net total, VAT not charged, and what the buyer must do", () => {
+  assert.deepEqual(vatSummary(rc), {
+    rows: [
+      { label: "Price without VAT", cents: 3270 },
+      { label: "VAT {{rate}}: reverse charge", params: { rate: "22%" }, cents: 0 },
+    ],
+    note: "Reverse charge: no VAT is charged; you account for it in your own VAT return.",
+  });
+});
+
+test("a business buyer who still pays VAT is told why", () => {
+  const note = (reason: CartVat["reason"]) => vatSummary({ ...base, buyer_vat: "DE123456784", reason }).note;
+  assert.match(note("same_country")!, /same country/);
+  assert.match(note("xi")!, /Northern Ireland/);
+  assert.match(note("shipping_country")!, /shipped to the country of your VAT number/);
+  assert.match(note("vies_unavailable")!, /could not confirm/);
+  assert.match(note("seller_vies_invalid")!, /seller's VAT number/);
+  assert.match(note("buyer_vies_invalid")!, /your VAT number/);
+});
+
+test("invoice wording for the seller: only under reverse charge, in English and the seller's language", () => {
+  assert.deepEqual(invoiceWording(base), []);
+  const it = invoiceWording(rc);
+  assert.equal(it.length, 2);
+  assert.match(it[0].text, /Art\. 138 Directive 2006\/112\/EC/);
+  assert.equal(it[1].lang, "it");
+  assert.match(it[1].text, /art\. 41/);
+  const nl = invoiceWording({ ...rc, seller_vat: "NL123456789B01" });
+  assert.equal(nl.length, 1); // no local wording for this country yet: English only
+});

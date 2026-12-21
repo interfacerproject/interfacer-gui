@@ -1,0 +1,71 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Dyne.org foundation <foundation@dyne.org>.
+//
+// How a VAT treatment (#1008, decided by Medusa) reads to the buyer at checkout
+// and to the seller on the order. Labels are i18n keys (English source text).
+
+import type { CartVat, VatReason } from "./types";
+
+export function rateLabel(bps: number): string {
+  return `${(bps / 100).toLocaleString("en", { maximumFractionDigits: 2 })}%`;
+}
+
+export interface SummaryRow {
+  label: string;
+  params?: Record<string, string>;
+  cents: number;
+}
+
+// Why a business buyer still pays VAT.
+const REASON_NOTES: Partial<Record<VatReason, string>> = {
+  same_country: "You and the seller are in the same country: VAT is charged.",
+  xi: "Sales to or from Northern Ireland: VAT is charged.",
+  shipping_country:
+    "No reverse charge: the goods are not shipped to the country of your VAT number, so VAT is charged.",
+  vies_unavailable: "VIES could not confirm the VAT numbers right now, so VAT is charged.",
+  seller_vies_invalid: "The seller's VAT number is not active on VIES, so VAT is charged.",
+  buyer_vies_invalid: "VIES does not confirm your VAT number, so VAT is charged.",
+};
+
+export const REVERSE_CHARGE_NOTE = "Reverse charge: no VAT is charged; you account for it in your own VAT return.";
+
+export function vatSummary(vat: CartVat | null | undefined): { rows: SummaryRow[]; note: string | null } {
+  if (!vat || vat.kind === "none" || vat.rate_bps === null) return { rows: [], note: null };
+  const rate = rateLabel(vat.rate_bps);
+  if (vat.kind === "reverse_charge")
+    return {
+      rows: [
+        { label: "Price without VAT", cents: vat.net_cents },
+        { label: "VAT {{rate}}: reverse charge", params: { rate }, cents: 0 },
+      ],
+      note: REVERSE_CHARGE_NOTE,
+    };
+  return {
+    rows: [{ label: "of which VAT {{rate}}", params: { rate }, cents: vat.vat_cents }],
+    note: (vat.buyer_vat && vat.reason && REASON_NOTES[vat.reason]) || null,
+  };
+}
+
+// What the seller writes on the invoice of a reverse-charge sale of goods:
+// guidance, pending the fiscal review (gui #942). English always, plus the
+// seller's own language where we have it.
+const LOCAL_WORDING: Record<string, { lang: string; text: string }> = {
+  IT: { lang: "it", text: "Operazione non imponibile ai sensi dell'art. 41 D.L. 331/1993 – cessione intracomunitaria" },
+  DE: {
+    lang: "de",
+    text: "Steuerfreie innergemeinschaftliche Lieferung (§ 4 Nr. 1 Buchst. b i.V.m. § 6a UStG)",
+  },
+  FR: { lang: "fr", text: "Exonération de TVA, article 262 ter I du CGI – livraison intracommunautaire" },
+};
+
+export function invoiceWording(vat: CartVat | null | undefined): { lang: string; text: string }[] {
+  if (!vat || vat.kind !== "reverse_charge") return [];
+  const out = [
+    {
+      lang: "en",
+      text: "Intra-community supply exempt under Art. 138 Directive 2006/112/EC – VAT due by the customer (reverse charge)",
+    },
+  ];
+  const local = LOCAL_WORDING[(vat.seller_vat ?? "").slice(0, 2)];
+  return local ? [...out, local] : out;
+}
