@@ -6,7 +6,9 @@
 // number (VIES) and issue the invoice; the marketplace only checked its format.
 
 import { useTranslation } from "next-i18next";
-import type { BuyerDetails } from "lib/market/types";
+import type { BuyerDetails, CartVat } from "lib/market/types";
+import { eurCents } from "lib/market/format";
+import { invoiceWording, rateLabel, sellerReason } from "lib/market/vat-summary";
 import { mono } from "components/market/ui";
 
 const VIES = "https://ec.europa.eu/taxation_customs/vies/";
@@ -23,7 +25,47 @@ function Lines({ lines }: { lines: (string | undefined | null)[] }) {
   );
 }
 
-export function BuyerDetailsBlock({ buyer, open }: { buyer: BuyerDetails; open?: boolean }) {
+// The sale's VAT treatment (#1008): what was charged and, under reverse
+// charge, what the invoice must say (guidance pending the fiscal review).
+function VatBlock({ vat }: { vat: CartVat }) {
+  const { t } = useTranslation("common");
+  if (vat.kind === "none" || vat.rate_bps === null) return null;
+  const rate = rateLabel(vat.rate_bps);
+  const reason = sellerReason(vat.reason);
+  const when = vat.vies?.checked_at ? new Date(vat.vies.checked_at).toLocaleDateString() : "";
+  return (
+    <div className="flex flex-col gap-0.5" data-testid="market-sale-vat-treatment">
+      <span className="text-[12px] font-semibold uppercase tracking-[0.06em] text-ifr-text-secondary">{t("VAT")}</span>
+      {vat.kind === "reverse_charge" ? (
+        <>
+          <strong>{t("Reverse charge: invoice without VAT")}</strong>
+          <span>
+            {t("Paid {{net}} without VAT ({{rate}} not charged)", { net: eurCents(vat.charged_cents), rate })}
+          </span>
+          {vat.vies?.request_identifier ? (
+            <span>
+              {t("VIES consultation:")} <span style={mono}>{vat.vies.request_identifier}</span>
+              {when ? ` · ${when}` : ""}
+            </span>
+          ) : null}
+          <span className="mt-1.5 text-ifr-text-secondary">{t("Write on the invoice:")}</span>
+          {invoiceWording(vat).map(w => (
+            <span key={w.lang} lang={w.lang} className="italic">
+              {w.text}
+            </span>
+          ))}
+        </>
+      ) : (
+        <>
+          <span>{t("{{rate}} VAT included: {{amount}}", { rate, amount: eurCents(vat.vat_cents) })}</span>
+          {reason && vat.buyer_vat ? <span className="text-ifr-text-secondary">{t(reason)}</span> : null}
+        </>
+      )}
+    </div>
+  );
+}
+
+export function BuyerDetailsBlock({ buyer, open, vat }: { buyer: BuyerDetails; open?: boolean; vat?: CartVat | null }) {
   const { t } = useTranslation("common");
   const d = buyer.delivery;
   const b = buyer.business;
@@ -70,6 +112,7 @@ export function BuyerDetailsBlock({ buyer, open }: { buyer: BuyerDetails; open?:
             </span>
           </div>
         ) : null}
+        {vat ? <VatBlock vat={vat} /> : null}
       </div>
     </details>
   );

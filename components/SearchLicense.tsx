@@ -1,4 +1,5 @@
 import * as licensesData from "lib/licenses/licenses.json";
+import { findLicense, searchLicenses } from "lib/licenses/search";
 import { License } from "lib/licenses/types";
 import { useTranslation } from "next-i18next";
 import { useCallback, useMemo, useState } from "react";
@@ -64,9 +65,7 @@ export default function SearchLicense(props: Props) {
         return;
       }
 
-      const filterRegex = new RegExp(value, "i");
-      const resultOptions = deselectedOptions.filter(option => option.label.match(filterRegex));
-      setOptions(resultOptions);
+      setOptions(searchLicenses(deselectedOptions, value));
     },
     [deselectedOptions]
   );
@@ -74,9 +73,7 @@ export default function SearchLicense(props: Props) {
   const updateSelection = useCallback(
     (selected: Array<string>) => {
       const selectedValue = selected.map(selectedItem => {
-        const matchedOption = options.find(option => {
-          return option.value.match(selectedItem);
-        });
+        const matchedOption = findLicense(options, selectedItem);
         return matchedOption && matchedOption.label;
       });
 

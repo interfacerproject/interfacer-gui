@@ -13,6 +13,7 @@ import {
 } from "../../lib/notifications/feed";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { loadSales } from "../../lib/notifications/sales";
 import { sentenceParts, SLOT_MARKERS, timeAgo } from "../../lib/notifications/time";
 import { MessageSubject } from "../../lib/notifications/types";
 import { MarketSubject } from "../../lib/market/notify";
@@ -355,4 +356,39 @@ test("a project name sent as its id (older GUIs) is looked up, never shown as an
   );
   // A real name is kept as sent.
   assert.equal(buildFeed([named], { names: { lamp: "Other" } })[0].object.name, "Lamp");
+});
+
+test("the seller's sales are read in their marketplace session: the seller route refuses anyone else", async () => {
+  let connected = false;
+  const market = {
+    connect: async () => {
+      connected = true;
+      return { ok: true as const, data: {} as any };
+    },
+    sellerDashboard: async () =>
+      connected
+        ? {
+            ok: true as const,
+            data: {
+              orders: [order("o1", { status: "canceled" }), order("o2", { open_case: { status: "requested" } as any })],
+              cases: [
+                { order_id: "o3", status: "requested" },
+                { order_id: "o1", status: "refunded" },
+              ],
+            } as any,
+          }
+        : { ok: false as const, reason: "Unauthorized" },
+  };
+  const sales = await loadSales(market);
+  assert.deepEqual(Object.keys(sales.orders), ["o1", "o2"]);
+  assert.deepEqual(Array.from(sales.requested).sort(), ["o2", "o3"]);
+  // Unread, but its order was cancelled: nothing to do any more.
+  const [row] = buildFeed([newOrder("o1", 24)], { sales });
+  assert.equal(row.todo, false);
+  assert.equal(row.outcome?.label, "Cancelled");
+  // No session: the feed falls back to unread (the page keeps working).
+  await assert.rejects(
+    loadSales({ ...market, connect: async () => ({ ok: false as const, reason: "authorization_denied" }) }),
+    /authorization_denied/
+  );
 });

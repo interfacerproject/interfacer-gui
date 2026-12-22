@@ -766,3 +766,59 @@ test("live connect: a login refused while the signature check timed out is tried
   assert.equal(res.ok, true);
   assert.equal(logins, 2);
 });
+
+test("VAT (#1008): the payment's treatment reaches the checkout; reverse charge pays the net amount", async () => {
+  const vat = { kind: "reverse_charge", charged_cents: 1635, net_cents: 1635, vat_cents: 360, rate_bps: 2200 };
+  const { fetchImpl } = scriptedFetch(
+    stripeRoutes({
+      "POST /api/market/market/store/payment": {
+        body: {
+          provider_id: "pp_stripe_stripe",
+          client_secret: "pi_1_secret_a",
+          stripe_account: "acct_seller",
+          amount_cents: 1635,
+          vat,
+        },
+      },
+    })
+  );
+  const client = createMarketClient({ fetchImpl });
+  await client.connect();
+  const out = await client.preparePayment("stock", "var_1", {});
+  assert.deepEqual(out.ok && [out.data.amountCents, out.data.vat], [1635, vat]);
+  // The page keeps the journey in localStorage and may be reloaded by a bank
+  // redirect: the seller is still told the amount that was charged.
+  const paid = await client.purchase("stock", "var_1", JSON.parse(JSON.stringify(out.ok && out.data)), undefined, {
+    confirm: async () => undefined,
+    save: () => undefined,
+  });
+  assert.equal(paid.ok && paid.data.amountCents, 1635);
+});
+
+test("VAT (#1008): a seller reads their tax profile and signs a new one with exactly its params", async () => {
+  const view = { profile: { vat_registered: true, vat_number: "IT12345678902", vat_rate_bps: 2200 } };
+  const { fetchImpl, calls } = scriptedFetch({
+    "GET /api/market/market/store/config": { body: STRIPE_SCENE },
+    "GET /api/market/market/store/seller/tax-profile": { body: { profile: null } },
+    "POST /api/market/market/store/seller/tax-profile": { body: view },
+  });
+  const signedOps: any[] = [];
+  const wallet = {
+    personId: "person_seller",
+    sign: async (op: any) => {
+      signedOps.push(op);
+      return "SIGNED";
+    },
+  } as any;
+  const client = createMarketClient({ fetchImpl, wallet });
+  const profile = { vat_registered: true, vat_number: "IT12345678902", vat_rate_bps: 2200 };
+  const saved = await client.saveTaxProfile(profile);
+  assert.deepEqual(saved.ok && saved.data, view);
+  assert.deepEqual(
+    signedOps.map(o => [o.op, o.params]),
+    [["commerce.seller.tax_profile", profile]]
+  );
+  const post = calls.find(c => c.method === "POST")!;
+  assert.deepEqual(post.body, profile);
+  assert.equal(post.headers["X-Interfacer-Auth"], "SIGNED");
+});

@@ -80,6 +80,7 @@ test("market wallet signs the payments and after-sale steps a buyer or seller ta
   const wallet = createMarketWallet(person, () => seed);
   for (const op of [
     "commerce.payouts.onboard",
+    "commerce.seller.tax_profile",
     "commerce.order.case.open",
     "commerce.order.case.withdraw",
     "commerce.order.case.respond",

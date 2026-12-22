@@ -96,6 +96,63 @@ export interface MarketPaymentSession {
   client_secret: string;
   stripe_account: string;
   amount_cents: number;
+  vat?: CartVat | null;
+}
+
+// --- VAT (#1008): the treatment Medusa applies to a marketplace cart ---
+
+export type VatKind = "none" | "vat_included" | "reverse_charge";
+export type VatReason =
+  | "seller_not_registered"
+  | "private_buyer"
+  | "same_country"
+  | "xi"
+  | "shipping_country"
+  | "vies_unavailable"
+  | "seller_vies_invalid"
+  | "buyer_vies_invalid";
+
+// Frozen on the cart and the order (metadata.interfacer_vat); the buyer signs it.
+export interface CartVat {
+  kind: VatKind;
+  reason: VatReason | null;
+  rate_bps: number | null;
+  seller_vat: string | null;
+  buyer_vat: string | null;
+  vies: {
+    seller_check_id: string | null;
+    buyer_check_id: string | null;
+    request_identifier: string | null;
+    checked_at: string | null;
+  } | null;
+  lines: {
+    variant_id: string;
+    quantity: number;
+    unit_gross_cents: number;
+    unit_net_cents: number;
+    unit_vat_cents: number;
+    unit_charged_cents: number;
+  }[];
+  gross_cents: number;
+  net_cents: number;
+  vat_cents: number;
+  charged_cents: number;
+}
+
+// The seller's VAT registration and the one rate their prices include.
+export interface SellerTaxProfile {
+  vat_registered: boolean;
+  vat_number: string | null;
+  vat_rate_bps: number | null;
+}
+
+export interface TaxProfileView {
+  profile:
+    | (SellerTaxProfile & {
+        signed_at: string;
+        vies: { valid: boolean | null; checked_at: string; request_identifier: string | null } | null;
+      })
+    | null;
 }
 
 // --- after-sale (cancellations, returns, refunds) ---
@@ -216,7 +273,9 @@ export interface Order {
   items?: OrderItem[];
   shipping_address?: Partial<ShippingAddress> | null;
   status?: string;
-  payment_collections?: Array<{ payments?: Array<{ captured_at?: string | null; canceled_at?: string | null }> }>;
+  payment_collections?: Array<{
+    payments?: Array<{ amount?: number; captured_at?: string | null; canceled_at?: string | null }>;
+  }>;
   [k: string]: unknown;
 }
 
@@ -306,6 +365,7 @@ export interface JourneyState {
   captured?: boolean; // charged (Stripe products: only at delivery)
   receipt?: Receipt;
   quantity?: number; // stock: the units in the cart's single line
+  amountCents?: number; // Stripe: what the opened payment charges (the net under reverse charge)
 }
 
 export type Result<T> = { ok: true; data: T } | { ok: false; reason: string };
@@ -466,6 +526,8 @@ export interface SellerOrder {
   open_case?: OpenCase | null;
   // Where to ship and, for a business buyer, whom to invoice.
   buyer?: BuyerDetails;
+  // The VAT treatment of the sale (#1008); null for orders placed before it.
+  vat?: CartVat | null;
 }
 
 export interface SellerDashboard {

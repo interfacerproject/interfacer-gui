@@ -12,6 +12,7 @@ import { useMarketClient } from "hooks/useMarketClient";
 import { marketplaceEnabled } from "lib/market/flag";
 import type { FeedStatus, InboxMessage } from "lib/notifications/feed";
 import { missingNameIds, needsSales, pendingProposalIds } from "lib/notifications/feed";
+import { loadSales } from "lib/notifications/sales";
 import useSWR from "swr";
 
 // Enough for every recent message; older ones fall back to unread / "a project".
@@ -68,15 +69,7 @@ export default function useNotificationStatus(messages: InboxMessage[]): FeedSta
 
   const { data: sales } = useSWR(
     user?.ulid && wantSales ? ["notification-sales", user.ulid] : null,
-    async () => {
-      const res = await market.sellerDashboard();
-      if (!res.ok) throw new Error(res.reason);
-      const orders = Object.fromEntries(res.data.orders.map(o => [o.id, o]));
-      const requested = new Set<string>();
-      for (const c of res.data.cases ?? []) if (c.status === "requested") requested.add(c.order_id);
-      for (const o of res.data.orders) if (o.open_case?.status === "requested") requested.add(o.id);
-      return { orders, requested };
-    },
+    () => loadSales(market),
     { revalidateOnFocus: true }
   );
 

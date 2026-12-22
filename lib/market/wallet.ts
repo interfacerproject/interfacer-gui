@@ -82,6 +82,7 @@ export const SELLER_OPS = [
   // Payments and after-sale: the seller's Stripe onboarding, and the steps a
   // buyer or seller takes on an order. Medusa checks who may take each one.
   "commerce.payouts.onboard",
+  "commerce.seller.tax_profile",
   "commerce.order.case.open",
   "commerce.order.case.withdraw",
   "commerce.order.case.respond",

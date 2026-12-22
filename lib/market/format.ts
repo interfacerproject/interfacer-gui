@@ -209,6 +209,23 @@ export function orderPaid(order: Order): boolean {
   return !!order.payment_collections?.some(pc => pc.payments?.some(p => !!p.captured_at || !p.canceled_at));
 }
 
+// What was ordered, with how many when it is more than one: the units of a
+// product, the pieces of a build.
+export function orderTitle(order: Order, title: string): string {
+  const build = buildReference(order);
+  const count = build ? build.quantity : orderLine(order)?.quantity ?? 1;
+  return build || count > 1 ? `${count} × ${title}` : title;
+}
+
+// What the buyer paid, in euro. Not order.total: Medusa takes every refund off
+// it, and the payment keeps what was charged. A released authorization (declined
+// or cancelled before capture) paid nothing. Null: unknown.
+export function orderPaidEur(order: Order): number | null {
+  const payments = order.payment_collections?.flatMap(pc => pc.payments ?? []) ?? [];
+  if (!payments.length || payments.some(p => p.amount == null)) return order.total ?? null;
+  return payments.filter(p => p.captured_at || !p.canceled_at).reduce((sum, p) => sum + Number(p.amount), 0);
+}
+
 // placed → paid → made (handed over; the Interfacer record may still be
 // syncing) → recorded (the handover is on the ledger, or local-only); or canceled.
 export type OrderStage = "placed" | "paid" | "made" | "recorded" | "canceled";
@@ -219,6 +236,14 @@ export function orderStage(order: Order, receipt: Receipt | null | undefined): O
   if (!receipt) return "paid";
   if (receipt.zenflows_sync && receipt.zenflows_sync.status !== "done") return "made";
   return "recorded";
+}
+
+// The step still to come on the order's trace: the handover, then its Interfacer
+// record. A cancelled order has none.
+export function orderUpcoming(order: Order, receipt: Receipt | null | undefined): "handover" | "record" | null {
+  if (order.status === "canceled") return null;
+  if (!receipt) return "handover";
+  return receipt.zenflows_sync && receipt.zenflows_sync.status !== "done" ? "record" : null;
 }
 
 // Shown on order lists: the order's short human number.
