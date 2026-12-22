@@ -12,10 +12,12 @@ import { NextPageWithLayout } from "../../_app";
 import { useAuth } from "hooks/useAuth";
 import { useMarketClient } from "hooks/useMarketClient";
 import { useMarketResources } from "hooks/useMarketResources";
+import { useResourceSpecs } from "hooks/useResourceSpecs";
 import type { Order, Receipt } from "lib/market/types";
 import {
   buildReference,
   eur,
+  isServiceOrder,
   orderKind,
   orderNumber,
   orderPaidEur,
@@ -70,6 +72,7 @@ const MyOrders: NextPageWithLayout = () => {
     [orders]
   );
   const { resources } = useMarketResources(ids);
+  const specs = useResourceSpecs();
 
   return (
     <div className="bg-ifr-profile min-h-full">
@@ -112,6 +115,7 @@ const MyOrders: NextPageWithLayout = () => {
               const build = buildReference(o);
               const maker = build ? resources[build.service_id]?.name : r?.owner?.name;
               const receipt = receipts.find(x => x.order_id === o.id) ?? null;
+              const service = isServiceOrder(o, receipt, r?.specId, specs.specProjectService.id);
               const paid = orderPaidEur(o);
               const title = r?.name ?? o.items?.[0]?.product_title ?? o.items?.[0]?.title ?? orderNumber(o);
               return (
@@ -133,8 +137,8 @@ const MyOrders: NextPageWithLayout = () => {
                       <div className="flex-[1_1_220px] min-w-0 flex flex-col gap-1">
                         <span className="flex items-center gap-2">
                           <TypeChip
-                            type={kind === "build" ? "build" : "product"}
-                            label={kind === "build" ? t("Build") : t("Product")}
+                            type={kind === "build" ? "build" : service ? "service" : "product"}
+                            label={kind === "build" ? t("Build") : service ? t("Service") : t("Product")}
                           />
                           <span className="text-[12px] text-ifr-text-secondary">{orderNumber(o)}</span>
                         </span>

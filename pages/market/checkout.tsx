@@ -20,6 +20,7 @@ import { useMarketClient } from "hooks/useMarketClient";
 import { useMarketResources } from "hooks/useMarketResources";
 import type {
   CartVat,
+  OfferKind,
   CheckoutAddress,
   JourneyState,
   MatchEntry,
@@ -30,7 +31,7 @@ import type {
 } from "lib/market/types";
 import type { PaymentConfirmation } from "lib/market/client";
 import { mountPayment, resumeConfirmation, type MountedPayment } from "lib/market/stripe";
-import { eur, eurCents, onhandRefusal, processLabel, unitCount } from "lib/market/format";
+import { chargedWhen, eur, eurCents, onhandRefusal, processLabel, unitCount } from "lib/market/format";
 import { businessBilling, normalizeVat, vatProblem, type BusinessForm } from "lib/market/vat";
 import { payableEur, vatSummary } from "lib/market/vat-summary";
 import UnitStepper from "components/market/UnitStepper";
@@ -47,7 +48,7 @@ export async function getStaticProps({ locale }: { locale: string }) {
 }
 
 type Item =
-  | { kind: "stock"; product: StoreProduct; resourceId: string; sellerId?: string }
+  | { kind: "stock"; product: StoreProduct; resourceId: string; sellerId?: string; offer?: OfferKind }
   | { kind: "build"; match: MatchEntry; designId: string; designName: string; requirements: Requirements };
 
 const EMPTY: ShippingAddress = {
@@ -148,7 +149,13 @@ const Checkout: NextPageWithLayout = () => {
         const listing = scene.data.products.find(x => x.product_id === product);
         if (!alive) return;
         if (!p || !listing) return setLoadError("item_not_found");
-        return setItem({ kind: "stock", product: p, resourceId: resource, sellerId: listing.seller_person_id });
+        return setItem({
+          kind: "stock",
+          product: p,
+          resourceId: resource,
+          sellerId: listing.seller_person_id,
+          offer: listing.offer,
+        });
       }
       if (kind === "build" && design && quote) {
         const [designs, match] = await Promise.all([client.listDesigns(), client.match(design)]);
@@ -185,6 +192,8 @@ const Checkout: NextPageWithLayout = () => {
   const { resources } = useMarketResources(resourceIds);
   const image = resourceIds[0] ? resources[resourceIds[0]]?.image : null;
   const sellerName = item?.kind === "stock" ? resources[item.resourceId]?.owner?.name : item?.match.service.name;
+  // A service sold on its own: booked and performed, not shipped.
+  const service = item?.kind === "stock" && item.offer === "service";
 
   const unitPrice = item?.kind === "stock" ? item.product.variants?.[0]?.calculated_price?.calculated_amount ?? 0 : 0;
   const inStock =
@@ -406,6 +415,7 @@ const Checkout: NextPageWithLayout = () => {
           buyerName: user?.name ?? "",
           totalEur: res.data.amountCents != null ? res.data.amountCents / 100 : total,
           sellerId,
+          offer: item.kind === "stock" ? item.offer : undefined,
         }),
         user?.ulid
       );
@@ -470,7 +480,7 @@ const Checkout: NextPageWithLayout = () => {
 
               <Panel className="p-5 flex flex-col gap-4">
                 <h2 className="m-0 text-[19px]" style={heading}>
-                  {t("Delivery address")}
+                  {service ? t("Your address") : t("Delivery address")}
                 </h2>
                 <div className="grid gap-3" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))" }}>
                   <label className="flex flex-col gap-1.5">
@@ -511,6 +521,8 @@ const Checkout: NextPageWithLayout = () => {
                 <p className="m-0 text-[13px] text-ifr-text-secondary">
                   {item.kind === "build"
                     ? t("{{maker}} will contact you to arrange pickup or delivery.", { maker: sellerName })
+                    : service
+                    ? t("The seller contacts you to arrange the service.")
                     : t("The seller ships to this address.")}
                 </p>
               </Panel>
@@ -574,7 +586,9 @@ const Checkout: NextPageWithLayout = () => {
                         onChange={e => setCompany(c => ({ ...c, same_as_delivery: e.target.checked }))}
                         data-testid="market-checkout-same-billing"
                       />
-                      {t("The billing address is the delivery address")}
+                      {service
+                        ? t("The billing address is the address above")
+                        : t("The billing address is the delivery address")}
                     </label>
                     {company.same_as_delivery ? null : (
                       <fieldset className="m-0 p-0 border-0 flex flex-col gap-3">
@@ -674,7 +688,7 @@ const Checkout: NextPageWithLayout = () => {
                       </p>
                     )}
                     <p className="m-0 text-[13px] text-ifr-text-secondary">
-                      {item.kind === "build"
+                      {chargedWhen(item.kind, item.kind === "stock" ? item.offer : undefined) === "order"
                         ? t(
                             "Your card goes to Stripe only; Interfacer never sees it. The payment is taken once the order is placed, and refunded if it is cancelled."
                           )
@@ -705,6 +719,8 @@ const Checkout: NextPageWithLayout = () => {
                             count: payments.return_window_days,
                           }
                         )
+                      : service
+                      ? t("You can ask to cancel until the seller marks it delivered.")
                       : t(
                           "You can ask to cancel until it is delivered, and to return it within {{count}} days of delivery.",
                           {
@@ -756,8 +772,8 @@ const Checkout: NextPageWithLayout = () => {
                   height={150}
                   chip={
                     <TypeChip
-                      type={item.kind === "stock" ? "product" : "build"}
-                      label={item.kind === "stock" ? t("Product") : t("Build")}
+                      type={item.kind === "build" ? "build" : service ? "service" : "product"}
+                      label={item.kind === "build" ? t("Build") : service ? t("Service") : t("Product")}
                     />
                   }
                 />
@@ -805,7 +821,7 @@ const Checkout: NextPageWithLayout = () => {
                       <>
                         {inStock > 1 ? (
                           <UnitStepper
-                            label={t("Quantity")}
+                            label={service ? t("Bookings") : t("Quantity")}
                             value={units}
                             onChange={setUnits}
                             min={1}
@@ -865,6 +881,12 @@ const Checkout: NextPageWithLayout = () => {
                             : t("You can follow each step."),
                         ],
                         [t("It is handed over to you"), t("Ownership moves to you, with its passport.")],
+                      ]
+                    : service
+                    ? [
+                        [t("The seller gets your booking"), t("Your signed payment is recorded on Interfacer.")],
+                        [t("They perform the service"), t("As you arrange it together.")],
+                        [t("It is recorded on Interfacer"), t("When the seller marks it delivered.")],
                       ]
                     : [
                         [t("The seller gets your order"), t("Your signed payment is recorded on Interfacer.")],

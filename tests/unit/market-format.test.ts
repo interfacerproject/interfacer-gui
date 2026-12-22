@@ -4,16 +4,16 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  badNumbers,
+  chargedWhen,
   eur,
   fitChecks,
   initials,
-  listingsOnSale,
+  isServiceOrder,
   listingUnits,
+  listingsOnSale,
   maxOnSale,
   num,
-  unitCount,
-  badNumbers,
-  sellerEarned,
   orderKind,
   orderPaidEur,
   orderResourceId,
@@ -22,6 +22,9 @@ import {
   orderUpcoming,
   parseRejection,
   processLabel,
+  receiptIds,
+  sellerEarned,
+  unitCount,
 } from "../../lib/market/format";
 import type { ListingBinding, Order, Receipt, SellerDashboard, SellerOrder } from "../../lib/market/types";
 
@@ -96,6 +99,23 @@ test("orders: kind and resource come from the line metadata Medusa stamped at ch
   assert.equal(orderResourceId(build), "D1");
   assert.equal(orderKind(stock), "stock");
   assert.equal(orderResourceId(stock), "R1");
+});
+
+test("orders: a service sold on its own is told from a product, before and after it is delivered", () => {
+  const stock: Order = { id: "order_2", items: [{ id: "i", metadata: { interfacer_resource_id: "R1" } }] };
+  const build: Order = { id: "order_1", items: [{ id: "i", metadata: { interfacer_build: { design_id: "D1" } } }] };
+  const delivered = { action: "deliverService" } as Receipt;
+  assert.equal(isServiceOrder(stock, null, "SPEC_SERVICE", "SPEC_SERVICE"), true);
+  assert.equal(isServiceOrder(stock, delivered), true);
+  assert.equal(isServiceOrder(stock, null, "SPEC_PRODUCT", "SPEC_SERVICE"), false);
+  assert.equal(isServiceOrder(stock, null, undefined, undefined), false);
+  assert.equal(isServiceOrder(build, null, "SPEC_SERVICE", "SPEC_SERVICE"), false);
+});
+
+test("receipts: the recorded event is named for what it is", () => {
+  const r = (action: string) => ({ action, zenflows_event_id: "E1", zenflows_sync: { status: "done" } } as Receipt);
+  assert.deepEqual(receiptIds(r("transfer")), [["transfer", "E1"]]);
+  assert.deepEqual(receiptIds(r("deliverService")), [["deliverService", "E1"]]);
 });
 
 test("numbers as people type them: a decimal comma is a decimal point; a typo is caught, not signed", () => {
@@ -297,4 +317,11 @@ test("an order of several units says how many", () => {
   assert.equal(orderTitle({ id: "o", items: line(1) }, "Aurora"), "Aurora");
   assert.equal(orderTitle({ id: "o", items: line() }, "Aurora"), "Aurora");
   assert.equal(orderTitle({ id: "o" }, "Aurora"), "Aurora");
+});
+
+test("a booking and a build are charged with the order; a product when the seller delivers it", () => {
+  assert.equal(chargedWhen("stock", "service"), "order");
+  assert.equal(chargedWhen("build"), "order");
+  assert.equal(chargedWhen("stock", "product"), "delivery");
+  assert.equal(chargedWhen("stock"), "delivery");
 });

@@ -3,7 +3,8 @@
 //
 // Buy block on a product's page, shown when its owner has put units on sale:
 // price, how many are available, how many to buy and the way to checkout. A
-// seller sees their own sale.
+// seller sees their own sale. A service sold on its own is booked the same
+// way: bookings instead of units, performed for the buyer instead of handed over.
 
 import Link from "next/link";
 import { useState } from "react";
@@ -24,6 +25,7 @@ export default function BuyPanel({ listing, product }: { listing: SceneProduct; 
   const own = !!user && user.ulid === listing.seller_person_id;
   const [units, setUnits] = useState("1");
   const count = unitCount(units, 1, stock);
+  const service = listing.offer === "service";
 
   return (
     <section
@@ -42,14 +44,18 @@ export default function BuyPanel({ listing, product }: { listing: SceneProduct; 
       </div>
       <p className="m-0 text-[13px]" style={{ color: available ? "#00704f" : "var(--ifr-text-secondary)" }}>
         {!available
-          ? t("Sold out")
+          ? service
+            ? t("Fully booked")
+            : t("Sold out")
+          : service
+          ? t("{{count}} bookings available", { count: stock })
           : stock === 1
           ? t("1 unit available, with its Digital Product Passport")
           : t("{{count}} units available, with their Digital Product Passport", { count: stock })}
       </p>
       {available && !own && stock > 1 ? (
         <UnitStepper
-          label={t("Quantity")}
+          label={service ? t("Bookings") : t("Quantity")}
           value={units}
           onChange={setUnits}
           min={1}
@@ -81,7 +87,12 @@ export default function BuyPanel({ listing, product }: { listing: SceneProduct; 
             data-testid="market-buy-stock"
           >
             {count > 1 && amount != null
-              ? t("Buy {{count}} · {{total}}", { count, total: eur(amount * count) })
+              ? t(service ? "Book {{count}} · {{total}}" : "Buy {{count}} · {{total}}", {
+                  count,
+                  total: eur(amount * count),
+                })
+              : service
+              ? t("Book now")
               : t("Buy now")}
           </a>
         </Link>
@@ -91,7 +102,11 @@ export default function BuyPanel({ listing, product }: { listing: SceneProduct; 
         </p>
       ) : null}
       <p className="m-0 text-[12px] leading-[18px] text-ifr-text-secondary">
-        {t("Paid to the seller and recorded on Interfacer: ownership moves to you on delivery.")}
+        {service
+          ? t(
+              "Paid to the seller when you book, and refunded if the booking is cancelled. Recorded on Interfacer once the service is delivered."
+            )
+          : t("Paid to the seller and recorded on Interfacer: ownership moves to you on delivery.")}
       </p>
     </section>
   );

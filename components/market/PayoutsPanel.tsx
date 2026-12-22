@@ -74,7 +74,8 @@ export function PayoutsPanel({ client }: { client: MarketClient }) {
           {t(
             "Products are charged when you mark them delivered: deliver within {{days}} days of the order, or the payment lapses and the order is cancelled.",
             { days: data.authorization_days }
-          )}
+          )}{" "}
+          {t("Services and builds are charged when they are ordered, and refunded if the order is cancelled.")}
         </p>
         {account && !account.terms_current ? (
           <p className="m-0" style={{ color: "#7a5900" }}>

@@ -8,6 +8,7 @@
 import type {
   Capabilities,
   ListingBinding,
+  OfferKind,
   Order,
   OrderItem,
   Receipt,
@@ -124,6 +125,35 @@ export function orderLine(order: Order): OrderItem | undefined {
 
 export function orderKind(order: Order): OrderKind {
   return orderLine(order)?.metadata?.interfacer_build ? "build" : "stock";
+}
+
+// When the buyer's card is charged: a build or a booked service with the order,
+// a product when the seller delivers it (until then the amount is reserved).
+export function chargedWhen(kind: OrderKind, offer?: OfferKind): "order" | "delivery" {
+  return kind === "build" || offer === "service" ? "order" : "delivery";
+}
+
+// A service sold on its own: nothing is shipped or changes hands. Its receipt
+// says so once it is delivered; before that, the resource it books does.
+export function isServiceOrder(
+  order: Order,
+  receipt: Receipt | null | undefined,
+  resourceSpec?: string,
+  serviceSpec?: string
+): boolean {
+  if (orderKind(order) !== "stock") return false;
+  return receipt?.action === "deliverService" || (!!resourceSpec && resourceSpec === serviceSpec);
+}
+
+// The Zenflows records behind a receipt, each named for its action.
+export function receiptIds(receipt: Receipt): Array<[string, string]> {
+  const s = receipt.zenflows_sync;
+  const ids: Array<[string, string]> = [];
+  if (s?.process_id) ids.push(["process", s.process_id]);
+  if (s?.creation_event_id) ids.push(["produce", s.creation_event_id]);
+  if (receipt.zenflows_event_id)
+    ids.push([receipt.action === "deliverService" ? "deliverService" : "transfer", receipt.zenflows_event_id]);
+  return ids;
 }
 
 export function buildReference(order: Order): BuildReference | null {

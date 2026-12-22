@@ -48,17 +48,34 @@ export function StageChip({ stage, kind }: { stage: OrderStage; kind: OrderKind 
   );
 }
 
-export function ProgressSteps({ stage, kind }: { stage: OrderStage; kind: OrderKind }) {
+export function ProgressSteps({
+  stage,
+  kind,
+  service = false,
+}: {
+  stage: OrderStage;
+  kind: OrderKind;
+  // A service sold on its own: performed for the buyer, nothing changes hands.
+  service?: boolean;
+}) {
   const { t } = useTranslation("common");
   const at = STAGES.indexOf(stage);
   const steps = [
     { title: t("Paid"), sub: t("Signed by you") },
     {
-      title: kind === "build" ? t("In production") : t("On its way"),
-      sub: kind === "build" ? t("The maker builds it") : t("The seller ships it"),
+      title: kind === "build" ? t("In production") : service ? t("To be performed") : t("On its way"),
+      sub:
+        kind === "build"
+          ? t("The maker builds it")
+          : service
+          ? t("As you arrange it with the seller")
+          : t("The seller ships it"),
     },
     { title: kind === "build" ? t("Built and handed over") : t("Delivered"), sub: t("Signed by the seller") },
-    { title: t("Recorded on Interfacer"), sub: t("Ownership and passport are yours") },
+    {
+      title: t("Recorded on Interfacer"),
+      sub: service ? t("The service delivered to you") : t("Ownership and passport are yours"),
+    },
   ];
   // Progress index: placed=0 → step 0 current; paid → step 1 current; made → step 3 current; recorded → all done.
   // A cancelled order shows no step done or under way.
@@ -205,13 +222,4 @@ export function TraceLog({ entries }: { entries: TraceEntry[] }) {
       ))}
     </ol>
   );
-}
-
-export function receiptIds(receipt: Receipt): Array<[string, string]> {
-  const s = receipt.zenflows_sync;
-  const ids: Array<[string, string]> = [];
-  if (s?.process_id) ids.push(["process", s.process_id]);
-  if (s?.creation_event_id) ids.push(["produce", s.creation_event_id]);
-  if (receipt.zenflows_event_id) ids.push(["transfer", receipt.zenflows_event_id]);
-  return ids;
 }

@@ -101,6 +101,7 @@ const Selling: NextPageWithLayout = () => {
           itemName: resources[itemId]?.name || order.kind,
           sellerName: user?.name ?? "",
           buyerId: res.data.receiver_id,
+          offer: order.offer,
         }),
         user?.ulid
       );
@@ -176,7 +177,8 @@ const Selling: NextPageWithLayout = () => {
                 ["to-fulfil", t("To fulfil"), String(open.length)],
                 ["earned", t("Earned"), eur(earned)],
                 ["designs", t("Designs you build"), String(builds.filter(b => b.active).length)],
-                ["products", t("Products on sale"), String(onSale.length)],
+                ["products", t("Products on sale"), String(onSale.filter(l => l.offer !== "service").length)],
+                ["services", t("Services on sale"), String(onSale.filter(l => l.offer === "service").length)],
               ].map(([key, label, value]) => (
                 <Panel key={key} className="p-[18px] flex flex-col gap-1.5">
                   <dt className="text-[13px] text-ifr-text-secondary">{label}</dt>
@@ -212,7 +214,9 @@ const Selling: NextPageWithLayout = () => {
                     {orders.map(o => {
                       const step = stepOf(o);
                       const rid = o.kind === "build" ? o.design_id : o.resource_id;
-                      const name = (rid && resources[rid]?.name) || (o.kind === "build" ? t("Build") : t("Product"));
+                      const service = o.kind === "stock" && o.offer === "service";
+                      const typeLabel = o.kind === "build" ? t("Build") : service ? t("Service") : t("Product");
+                      const name = (rid && resources[rid]?.name) || typeLabel;
                       const loading = busy === o.id;
                       return (
                         <li
@@ -225,8 +229,8 @@ const Selling: NextPageWithLayout = () => {
                           <span className="flex-[1_1_260px] min-w-0 flex flex-col gap-1">
                             <span className="flex flex-wrap items-center gap-2">
                               <TypeChip
-                                type={o.kind === "build" ? "build" : "product"}
-                                label={o.kind === "build" ? t("Build") : t("Product")}
+                                type={o.kind === "build" ? "build" : service ? "service" : "product"}
+                                label={typeLabel}
                               />
                               <span className="text-[12px] text-ifr-text-secondary" style={mono}>
                                 {o.id.slice(-8).toUpperCase()}
@@ -274,6 +278,8 @@ const Selling: NextPageWithLayout = () => {
                                   ? t("Signing…")
                                   : o.kind === "build"
                                   ? t("Mark built and handed over")
+                                  : service
+                                  ? t("Mark service delivered")
                                   : t("Mark delivered")}
                               </button>
                             </>
@@ -314,7 +320,12 @@ const Selling: NextPageWithLayout = () => {
                             </span>
                           )}
                           {o.buyer?.delivery || o.buyer?.business ? (
-                            <BuyerDetailsBlock buyer={o.buyer} open={step === "to_fulfil"} vat={o.vat} />
+                            <BuyerDetailsBlock
+                              buyer={o.buyer}
+                              open={step === "to_fulfil"}
+                              vat={o.vat}
+                              offer={o.offer}
+                            />
                           ) : null}
                           {o.paid ?? o.captured ? (
                             <span className="basis-full flex flex-wrap items-center gap-2">
@@ -404,7 +415,7 @@ const Selling: NextPageWithLayout = () => {
                 <Panel>
                   <div className="px-[18px] py-4 flex justify-between items-baseline border-b border-[#e3e4e6]">
                     <h2 className="m-0 text-[17px]" style={heading}>
-                      {t("Your products")}
+                      {t("What you sell")}
                     </h2>
                     <Link href="/market/start-selling">
                       <a className="text-[13px] font-semibold">{t("Add")}</a>
@@ -418,6 +429,7 @@ const Selling: NextPageWithLayout = () => {
                     <ul className="m-0 p-0 list-none" data-testid="market-products">
                       {dash.listings.map(l => {
                         const units = listingUnits(l, orders);
+                        const service = l.offer === "service";
                         return (
                           <li
                             key={l.id}
@@ -431,7 +443,11 @@ const Selling: NextPageWithLayout = () => {
                               </Link>
                               <StatusChip tone={units.available > 0 ? "green" : "grey"}>
                                 {units.available > 0
-                                  ? t("{{count}} on sale", { count: units.available })
+                                  ? service
+                                    ? t("{{count}} bookings open", { count: units.available })
+                                    : t("{{count}} on sale", { count: units.available })
+                                  : service
+                                  ? t("Fully booked")
                                   : t("Sold out")}
                               </StatusChip>
                             </span>
@@ -440,7 +456,8 @@ const Selling: NextPageWithLayout = () => {
                                 market={market}
                                 listing={l}
                                 units={units}
-                                onhand={resources[l.catalog_resource_id]?.onhand}
+                                onhand={service ? undefined : resources[l.catalog_resource_id]?.onhand}
+                                service={service}
                                 onDone={reload}
                               />
                             ) : null}

@@ -6,6 +6,7 @@
 // Save sets how many are on sale now, signed with the seller's key: adding
 // units restocks, fewer withdraws unsold ones. Paid units are never touched.
 // What can be on sale is bounded by what the seller holds in Interfacer.
+// A service sold on its own has no units held: the seller opens bookings.
 
 import { useEffect, useState } from "react";
 import { useTranslation } from "next-i18next";
@@ -18,8 +19,17 @@ import { secondaryButton } from "./ui";
 export type Units = { available: number; reserved: number; sold: number };
 
 // Medusa's refusals of a stock change, in the seller's words.
-export function stockRefusal(reason: string, t: (k: string, o?: Record<string, unknown>) => string): string {
+export function stockRefusal(
+  reason: string,
+  t: (k: string, o?: Record<string, unknown>) => string,
+  service = false
+): string {
   const [code, detail = ""] = reason.split(/:\s*/, 2);
+  if (service) {
+    if (code === "catalog_owner_required") return t("You are no longer responsible for this service in Interfacer.");
+    if (code === "listing_resource_unavailable") return t("This service is no longer available in Interfacer.");
+    if (code === "checkout_setup_required") return t("Put this service on sale first.");
+  }
   if (code === "stock_exceeds_onhand") {
     const most = /at most (\d+)/.exec(detail)?.[1];
     return most
@@ -39,12 +49,15 @@ export default function StockEditor({
   listing,
   units,
   onhand,
+  service = false,
   onDone,
 }: {
   market: MarketClient;
   listing: ListingBinding;
   units: Units;
   onhand?: number;
+  // A service sold on its own: bookings, not units held.
+  service?: boolean;
   onDone: () => void;
 }) {
   const { t } = useTranslation("common");
@@ -61,7 +74,7 @@ export default function StockEditor({
     setMessage(null);
     const res = await market.setStock(listing.id, target);
     setBusy(false);
-    if (!res.ok) return setMessage(stockRefusal(res.reason, t));
+    if (!res.ok) return setMessage(stockRefusal(res.reason, t, service));
     setValue(String(res.data.available));
     setMessage(
       res.data.available === 0 ? t("Withdrawn from sale.") : t("{{count}} on sale.", { count: res.data.available })
@@ -73,9 +86,9 @@ export default function StockEditor({
     <div className="flex flex-col gap-2.5" data-testid="market-stock" data-listing={listing.id}>
       <dl className="m-0 flex flex-wrap gap-x-5 gap-y-1 text-[13px]">
         {[
-          ["available", t("On sale"), units.available],
-          ["reserved", t("Paid, to hand over"), units.reserved],
-          ["sold", t("Handed over"), units.sold],
+          ["available", service ? t("Bookings open") : t("On sale"), units.available],
+          ["reserved", service ? t("Paid, to deliver") : t("Paid, to hand over"), units.reserved],
+          ["sold", service ? t("Delivered") : t("Handed over"), units.sold],
         ].map(([key, label, count]) => (
           <div key={key} className="flex gap-1.5 items-baseline">
             <dt className="text-ifr-text-secondary">{label}</dt>
@@ -87,7 +100,7 @@ export default function StockEditor({
       </dl>
       <div className="flex flex-wrap items-end gap-2.5">
         <UnitStepper
-          label={t("Units on sale")}
+          label={service ? t("Bookings open") : t("Units on sale")}
           value={value}
           onChange={setValue}
           max={max}
@@ -101,7 +114,7 @@ export default function StockEditor({
           onClick={() => n !== null && save(n)}
           data-testid="market-stock-save"
         >
-          {busy ? t("Signing…") : t("Update stock")}
+          {busy ? t("Signing…") : service ? t("Update bookings") : t("Update stock")}
         </button>
         {units.available > 0 ? (
           <button
@@ -116,7 +129,9 @@ export default function StockEditor({
         ) : null}
       </div>
       <p className="m-0 text-[12px] text-ifr-text-secondary">
-        {onhand !== undefined
+        {service
+          ? t("Bookings buyers have paid for stay theirs, whatever you set here.")
+          : onhand !== undefined
           ? t("You hold {{onhand}} in Interfacer: up to {{count}} can be on sale.", {
               onhand: Math.floor(onhand),
               count: max,

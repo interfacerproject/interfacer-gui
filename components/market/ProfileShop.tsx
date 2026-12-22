@@ -2,8 +2,8 @@
 // Copyright (C) 2026 Dyne.org foundation <foundation@dyne.org>.
 //
 // The Shop tab of a profile: the designs this person's services build (with
-// price for the design's lot and lead time) and the products they have on
-// sale. Owners also get the way to their Selling dashboard.
+// price for the design's lot and lead time), the products they have on sale
+// and the services they sell on their own. Owners also get the way to their Selling dashboard.
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
@@ -136,6 +136,8 @@ export default function ProfileShop({ personId, isOwner }: { personId: string; i
               const variant = product?.variants?.[0];
               const amount = variant?.calculated_price?.calculated_amount;
               const r = resources[listing.resource_id];
+              const service = listing.offer === "service";
+              const left = variant?.inventory_quantity ?? 0;
               return (
                 <Link key={listing.listing_id} href={`/project/${listing.resource_id}`} passHref>
                   <a className="flex flex-col bg-ifr-surface border border-ifr text-ifr-text-primary no-underline hover:shadow-lg transition-shadow">
@@ -144,7 +146,12 @@ export default function ProfileShop({ personId, isOwner }: { personId: string; i
                       image={r?.image}
                       alt={r?.name ?? product?.title ?? ""}
                       height={170}
-                      chip={<TypeChip type="product" label={t("Product")} />}
+                      chip={
+                        <TypeChip
+                          type={service ? "service" : "product"}
+                          label={service ? t("Service") : t("Product")}
+                        />
+                      }
                     />
                     <div className="p-4 flex flex-col gap-2 flex-1">
                       <h3 className="m-0 text-[17px]" style={heading}>
@@ -155,8 +162,12 @@ export default function ProfileShop({ personId, isOwner }: { personId: string; i
                           {amount != null ? eur(amount) : "—"}
                         </strong>
                         <span className="text-[13px] text-ifr-text-secondary">
-                          {(variant?.inventory_quantity ?? 0) > 0
-                            ? t("{{count}} available", { count: variant?.inventory_quantity ?? 0 })
+                          {left > 0
+                            ? service
+                              ? t("{{count}} bookings available", { count: left })
+                              : t("{{count}} available", { count: left })
+                            : service
+                            ? t("Fully booked")
                             : t("Sold out")}
                         </span>
                       </div>

@@ -6,7 +6,7 @@
 // number (VIES) and issue the invoice; the marketplace only checked its format.
 
 import { useTranslation } from "next-i18next";
-import type { BuyerDetails, CartVat } from "lib/market/types";
+import type { BuyerDetails, CartVat, OfferKind } from "lib/market/types";
 import { eurCents } from "lib/market/format";
 import { invoiceWording, rateLabel, sellerReason } from "lib/market/vat-summary";
 import { mono } from "components/market/ui";
@@ -27,7 +27,7 @@ function Lines({ lines }: { lines: (string | undefined | null)[] }) {
 
 // The sale's VAT treatment (#1008): what was charged and, under reverse
 // charge, what the invoice must say (guidance pending the fiscal review).
-function VatBlock({ vat }: { vat: CartVat }) {
+function VatBlock({ vat, offer }: { vat: CartVat; offer?: OfferKind }) {
   const { t } = useTranslation("common");
   if (vat.kind === "none" || vat.rate_bps === null) return null;
   const rate = rateLabel(vat.rate_bps);
@@ -49,7 +49,7 @@ function VatBlock({ vat }: { vat: CartVat }) {
             </span>
           ) : null}
           <span className="mt-1.5 text-ifr-text-secondary">{t("Write on the invoice:")}</span>
-          {invoiceWording(vat).map(w => (
+          {invoiceWording(vat, offer).map(w => (
             <span key={w.lang} lang={w.lang} className="italic">
               {w.text}
             </span>
@@ -65,15 +65,32 @@ function VatBlock({ vat }: { vat: CartVat }) {
   );
 }
 
-export function BuyerDetailsBlock({ buyer, open, vat }: { buyer: BuyerDetails; open?: boolean; vat?: CartVat | null }) {
+export function BuyerDetailsBlock({
+  buyer,
+  open,
+  vat,
+  offer,
+}: {
+  buyer: BuyerDetails;
+  open?: boolean;
+  vat?: CartVat | null;
+  offer?: OfferKind;
+}) {
   const { t } = useTranslation("common");
   const d = buyer.delivery;
   const b = buyer.business;
   const place = (a: { postal_code?: string; city?: string; country_code?: string }) =>
     `${a.postal_code ?? ""} ${a.city ?? ""}, ${(a.country_code ?? "").toUpperCase()}`.trim();
   // React escapes the text: i18next must not escape it again ("&amp;").
-  const title = b
-    ? t("Ship to and invoice {{company}}", { company: b.company, interpolation: { escapeValue: false } })
+  const company = b ? { company: b.company, interpolation: { escapeValue: false } } : undefined;
+  // A service sold on its own is not shipped: the address is the buyer's.
+  const service = offer === "service";
+  const title = company
+    ? service
+      ? t("Contact and invoice {{company}}", company)
+      : t("Ship to and invoice {{company}}", company)
+    : service
+    ? t("Contact the buyer")
     : t("Ship to");
   return (
     <details
@@ -86,7 +103,7 @@ export function BuyerDetailsBlock({ buyer, open, vat }: { buyer: BuyerDetails; o
         {d ? (
           <div className="flex flex-col gap-0.5" data-testid="market-sale-delivery">
             <span className="text-[12px] font-semibold uppercase tracking-[0.06em] text-ifr-text-secondary">
-              {t("Delivery address")}
+              {service ? t("Buyer's address") : t("Delivery address")}
             </span>
             <Lines lines={[`${d.first_name ?? ""} ${d.last_name ?? ""}`, d.address_1, place(d), d.phone]} />
           </div>
@@ -112,7 +129,7 @@ export function BuyerDetailsBlock({ buyer, open, vat }: { buyer: BuyerDetails; o
             </span>
           </div>
         ) : null}
-        {vat ? <VatBlock vat={vat} /> : null}
+        {vat ? <VatBlock vat={vat} offer={offer} /> : null}
       </div>
     </details>
   );

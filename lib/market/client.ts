@@ -53,7 +53,7 @@ import { PRIVATE_BILLING } from "./vat";
 
 // Real payments (Stripe direct charges): the payment is made on the SELLER's
 // Stripe account. The page confirms it with Stripe.js (an authorization only;
-// builds are charged once the order exists, products at delivery) and persists
+// builds and services are charged once the order exists, products at delivery) and persists
 // the journey before a payment method may redirect the browser away.
 export interface PaymentConfirmation {
   confirm(clientSecret: string, stripeAccount: string): Promise<void>;
@@ -496,7 +496,7 @@ export function createMarketClient(opts: MarketClientOptions = {}) {
           throw new MarketError(result.error?.message || "order_refused", 400);
         state.orderId = result.order.id;
       }
-      // Test provider and Stripe builds are charged now; Stripe products when
+      // Test provider, Stripe builds and services are charged now; Stripe products when
       // the seller delivers (the server decides and says which).
       const capture = await signed<{ captured?: boolean }>(
         url("market/store/capture"),
@@ -580,11 +580,31 @@ export function createMarketClient(opts: MarketClientOptions = {}) {
     priceEUR: number,
     units = 1
   ): Promise<Result<{ listing_id: string; stock: StockChange }>> {
+    return listResource("product", resourceId, priceEUR, units);
+  }
+
+  // Sell the person's own Zenflows service on its own (not as the build of a
+  // design): same steps as a product, and `bookings` is how many can be bought
+  // now. Delivering one later records that the service was performed.
+  async function listService(
+    resourceId: string,
+    priceEUR: number,
+    bookings = 1
+  ): Promise<Result<{ listing_id: string; stock: StockChange }>> {
+    return listResource("service", resourceId, priceEUR, bookings);
+  }
+
+  async function listResource(
+    offer: "product" | "service",
+    resourceId: string,
+    priceEUR: number,
+    units: number
+  ): Promise<Result<{ listing_id: string; stock: StockChange }>> {
     try {
       const body = { resource_id: resourceId };
       const created = await ownerSigned<{ binding: { id: string } }>(
-        url("market/listings/live"),
-        "commerce.listing.live.create",
+        url(offer === "service" ? "market/listings/service" : "market/listings/live"),
+        offer === "service" ? "commerce.listing.service.create" : "commerce.listing.live.create",
         body,
         body
       );
@@ -814,6 +834,7 @@ export function createMarketClient(opts: MarketClientOptions = {}) {
     sellerDashboard,
     registerCatalog,
     listProduct,
+    listService,
     markSold,
     signSync,
     setStock,
