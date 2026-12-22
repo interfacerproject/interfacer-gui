@@ -1,7 +1,7 @@
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useContext, useEffect, useState } from "react";
 
-import { FormSectionContext, formAccents } from "./formSectionContext";
+import { FormSectionContext, NumberedSectionsContext, formAccents } from "./formSectionContext";
 
 /**
  * Shared chrome for every long form in the app — create a design, product,
@@ -154,10 +154,12 @@ export function useSectionScrollSpy(ids: string[]) {
 
 export interface FormColumnsProps {
   nav?: React.ReactNode;
+  /** The sections are the steps of one form: number their markers. */
+  numbered?: boolean;
   children: React.ReactNode;
 }
 
-export function FormColumns({ nav, children }: FormColumnsProps) {
+export function FormColumns({ nav, numbered = false, children }: FormColumnsProps) {
   return (
     <div className="flex flex-col lg:flex-row gap-6">
       {nav && (
@@ -165,7 +167,12 @@ export function FormColumns({ nav, children }: FormColumnsProps) {
           <div className="lg:sticky lg:top-6">{nav}</div>
         </div>
       )}
-      <div className="flex-1 min-w-0 flex flex-col gap-6">{children}</div>
+      <div
+        className="flex-1 min-w-0 flex flex-col gap-6"
+        style={numbered ? { counterReset: "ifr-form-section" } : undefined}
+      >
+        <NumberedSectionsContext.Provider value={numbered}>{children}</NumberedSectionsContext.Provider>
+      </div>
     </div>
   );
 }
@@ -180,6 +187,7 @@ export interface FormSectionProps {
 }
 
 export function FormSection({ id, accent = formAccents.design, children }: FormSectionProps) {
+  const numbered = useContext(NumberedSectionsContext);
   return (
     <section
       id={id}
@@ -187,7 +195,7 @@ export function FormSection({ id, accent = formAccents.design, children }: FormS
       style={{ borderRadius: "var(--ifr-radius-lg)" }}
     >
       <div className="flex flex-col gap-10 items-stretch py-6 px-4 md:py-8 md:px-[33px]">
-        <FormSectionContext.Provider value={{ accent }}>{children}</FormSectionContext.Provider>
+        <FormSectionContext.Provider value={{ accent, numbered }}>{children}</FormSectionContext.Provider>
       </div>
     </section>
   );

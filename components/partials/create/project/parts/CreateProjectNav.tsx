@@ -1,4 +1,4 @@
-import { getSectionsByProjectType } from "components/partials/project/projectSections";
+import { getCreateSectionsByProjectType } from "components/partials/project/projectSections";
 import { ProjectType } from "components/types";
 import { useTranslation } from "next-i18next";
 import { useMemo } from "react";
@@ -12,7 +12,7 @@ export default function CreateProjectNav(props: Props) {
   const { t } = useTranslation("createProjectProps");
   const { projectType } = props;
 
-  const sections = getSectionsByProjectType(projectType);
+  const sections = getCreateSectionsByProjectType(projectType);
 
   const items = useMemo(
     () =>

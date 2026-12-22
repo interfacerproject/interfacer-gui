@@ -4,17 +4,19 @@ import DetailMap from "components/DetailMap";
 import BrUserDisplay from "components/brickroom/BrUserDisplay";
 import { useProject } from "components/layout/FetchProjectLayout";
 import { useAuth } from "hooks/useAuth";
+import { safeExternalUrl } from "lib/safeUrl";
 import { useTranslation } from "next-i18next";
 
 const SocialCard = () => {
   const { authenticated } = useAuth();
   const { project } = useProject();
   const { t } = useTranslation("common");
+  const repoUrl = safeExternalUrl(project.repo);
   return (
     <Card sectioned>
       <Stack vertical>
-        {project.repo && (
-          <Button primary url={project.repo} icon={<Icon source={LinkMinor} />} fullWidth size="large">
+        {repoUrl && (
+          <Button primary url={repoUrl} external icon={<Icon source={LinkMinor} />} fullWidth size="large">
             {t("Project data")}
           </Button>
         )}

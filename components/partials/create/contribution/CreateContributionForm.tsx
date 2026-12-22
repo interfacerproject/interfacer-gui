@@ -250,7 +250,7 @@ const CreateContributionForm = (props: Props) => {
                 </a>
               </Link>
               <Heading />
-              <FormColumns nav={<ProposeContributionNav />}>
+              <FormColumns numbered nav={<ProposeContributionNav />}>
                 {children}
                 <SubmitBar />
               </FormColumns>

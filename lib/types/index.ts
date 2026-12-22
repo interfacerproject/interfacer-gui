@@ -635,6 +635,7 @@ export type EconomicResourceFilterParams = {
   nearLat?: InputMaybe<Scalars["Decimal"]>;
   nearLong?: InputMaybe<Scalars["Decimal"]>;
   notCustodian?: InputMaybe<Array<Scalars["ID"]>>;
+  notId?: InputMaybe<Array<Scalars["ID"]>>;
   notPrimaryAccountable?: InputMaybe<Array<Scalars["ID"]>>;
   note?: InputMaybe<Scalars["String"]>;
   orClassifiedAs?: InputMaybe<Array<Scalars["URI"]>>;

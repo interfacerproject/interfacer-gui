@@ -1,26 +1,20 @@
 import { ProjectType } from "components/types";
 import { useProjectCRUD } from "hooks/useProjectCRUD";
 import { useRouter } from "next/router";
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
 
 // Steps
-import {
-  contributorsStepDefaultValues,
-  contributorsStepSchema,
-  ContributorsStepValues,
-} from "./steps/ContributorsStep.schema";
-import {
-  declarationsStepDefaultValues,
-  declarationsStepSchema,
-  DeclarationsStepValues,
-} from "./steps/DeclarationsStep.schema";
-import { imagesStepDefaultValues, imagesStepSchema, ImagesStepValues } from "./steps/ImagesStep.schema";
-import { licenseStepDefaultValues, licenseStepSchema, LicenseStepValues } from "./steps/LicenseStep.schema";
-import { linkDesignStepDefaultValues, linkDesignStepSchema, LinkDesignStepValues } from "./steps/LinkDesignStep.schema";
+import { contributorsStepDefaultValues, ContributorsStepValues } from "./steps/ContributorsStep.schema";
+import { declarationsStepDefaultValues, DeclarationsStepValues } from "./steps/DeclarationsStep.schema";
+import { imagesStepDefaultValues, ImagesStepValues } from "./steps/ImagesStep.schema";
+import { licenseStepDefaultValues, LicenseStepValues } from "./steps/LicenseStep.schema";
+import { linkDesignStepDefaultValues, LinkDesignStepValues } from "./steps/LinkDesignStep.schema";
 import { locationStepDefaultValues, LocationStepSchemaContext, LocationStepValues } from "./steps/LocationStep.schema";
-import { mainStepDefaultValues, mainStepSchema, MainStepValues } from "./steps/MainStep.schema";
-import { modelFilesStepDefaultValues, modelFilesStepSchema, ModelFilesStepValues } from "./steps/ModelFilesStep.schema";
-import { relationsStepDefaultValues, relationsStepSchema, RelationsStepValues } from "./steps/RelationsStep.schema";
+import { mainStepDefaultValues, MainStepValues } from "./steps/MainStep.schema";
+import { modelFilesStepDefaultValues, ModelFilesStepValues } from "./steps/ModelFilesStep.schema";
+import { relationsStepDefaultValues, RelationsStepValues } from "./steps/RelationsStep.schema";
+
+import { createProjectSchema } from "./CreateProjectForm.schema";
 
 // Partials
 import { FormColumns } from "../FormShell";
@@ -32,7 +26,10 @@ import CreateProjectSubmit from "./parts/CreateProjectSubmit";
 import LoadingOverlay from "components/LoadingOverlay";
 
 // Form
-import { Spinner } from "@bbtgnn/polaris-interfacer";
+import { Banner, Spinner } from "@bbtgnn/polaris-interfacer";
+import type { ProjectCreationOutcome } from "lib/projectCreation";
+import ProjectCreationResult from "./ProjectCreationResult";
+import { useTranslation } from "next-i18next";
 import { yupResolver } from "@hookform/resolvers/yup";
 import { useAuth } from "hooks/useAuth";
 import { useDrafts } from "hooks/useFormSaveDraft";
@@ -40,23 +37,11 @@ import useYupLocaleObject from "hooks/useYupLocaleObject";
 import { FormProvider, useForm } from "react-hook-form";
 import * as yup from "yup";
 
-import { machinesStepDefaultValues, machinesStepSchema, MachinesStepValues } from "./steps/MachinesStep.schema";
-import { materialsStepDefaultValues, materialsStepSchema, MaterialsStepValues } from "./steps/MaterialsStep.schema";
-import {
-  powerRequirementsStepDefaultValues,
-  powerRequirementsStepSchema,
-  PowerRequirementsStepValues,
-} from "./steps/PowerRequirementsStep.schema";
-import {
-  productFiltersStepDefaultValues,
-  productFiltersStepSchema,
-  ProductFiltersStepValues,
-} from "./steps/ProductFiltersStep.schema";
-import {
-  serviceFiltersStepDefaultValues,
-  serviceFiltersStepSchema,
-  ServiceFiltersStepValues,
-} from "./steps/ServiceFiltersStep.schema";
+import { machinesStepDefaultValues, MachinesStepValues } from "./steps/MachinesStep.schema";
+import { materialsStepDefaultValues, MaterialsStepValues } from "./steps/MaterialsStep.schema";
+import { powerRequirementsStepDefaultValues, PowerRequirementsStepValues } from "./steps/PowerRequirementsStep.schema";
+import { productFiltersStepDefaultValues, ProductFiltersStepValues } from "./steps/ProductFiltersStep.schema";
+import { serviceFiltersStepDefaultValues, ServiceFiltersStepValues } from "./steps/ServiceFiltersStep.schema";
 
 export interface Props {
   projectType: ProjectType;
@@ -105,32 +90,7 @@ export const createProjectDefaultValues: CreateProjectValues = {
   power: powerRequirementsStepDefaultValues,
 };
 
-export const createProjectSchema = () =>
-  yup.object({
-    main: mainStepSchema(),
-    productFilters: productFiltersStepSchema(),
-    serviceFilters: serviceFiltersStepSchema(),
-    linkedDesign: linkDesignStepSchema().when("$projectType", (projectType: ProjectType, schema) =>
-      projectType == ProjectType.PRODUCT ? schema.required("A design source is required for products") : schema
-    ),
-    location: yup.object(), //re add condition to make location required only for product
-    // .when("$projectType", (projectType: ProjectType, schema) =>
-    //   projectType == ProjectType.DESIGN ? schema : locationStepSchema
-    // ),
-    images: imagesStepSchema(),
-    modelFiles: modelFilesStepSchema(),
-    declarations: yup
-      .object()
-      .when("$projectType", (projectType: ProjectType, schema) =>
-        projectType == ProjectType.PRODUCT ? declarationsStepSchema : schema
-      ),
-    contributors: contributorsStepSchema(),
-    relations: relationsStepSchema(),
-    licenses: licenseStepSchema(),
-    machines: machinesStepSchema(),
-    materials: materialsStepSchema(),
-    power: powerRequirementsStepSchema(),
-  });
+export { createProjectSchema };
 
 export type CreateProjectSchemaContext = LocationStepSchemaContext;
 
@@ -138,8 +98,11 @@ export type CreateProjectSchemaContext = LocationStepSchemaContext;
 
 export default function CreateProjectForm(props: Props) {
   const { projectType } = props;
-  const { handleProjectCreation, handleMachineCreation } = useProjectCRUD();
+  const { handleProjectCreation, handleMachineCreation, error: createProjectError } = useProjectCRUD();
   const [loading, setLoading] = useState(false);
+  const [created, setCreated] = useState<Extract<ProjectCreationOutcome, { kind: "created" }>>();
+  const submitting = useRef(false);
+  const { t: tc } = useTranslation("common");
   const router = useRouter();
   const yupLocaleObject = useYupLocaleObject();
   yup.setLocale(yupLocaleObject);
@@ -207,19 +170,26 @@ export default function CreateProjectForm(props: Props) {
   const { handleSubmit } = formMethods;
 
   async function onSubmit(values: CreateProjectValues) {
+    // One creation per submit: a second click while one is running does nothing.
+    if (submitting.current) return;
+    submitting.current = true;
     setLoading(true);
+    try {
+      // For MACHINE type, create a machine resource instead of a project
+      if (projectType === ProjectType.MACHINE) {
+        const machineID = await handleMachineCreation(values);
+        if (machineID) await router.replace(`/project/${machineID}?created=true`);
+        return;
+      }
 
-    // For MACHINE type, create a machine resource instead of a project
-    if (projectType === ProjectType.MACHINE) {
-      const machineID = await handleMachineCreation(values);
-      if (machineID) await router.replace(`/project/${machineID}?created=true`);
+      const outcome = await handleProjectCreation(values, projectType);
+      if (outcome?.kind !== "created") return; // the error is shown above the form
+      if (outcome.failed.length || outcome.skipped.length) setCreated(outcome);
+      else await router.replace(`/project/${outcome.projectId}?created=true`);
+    } finally {
+      submitting.current = false;
       setLoading(false);
-      return;
     }
-
-    const projectID = await handleProjectCreation(values, projectType);
-    if (projectID) await router.replace(`/project/${projectID}?created=true`);
-    setLoading(false);
   }
 
   useEffect(() => {
@@ -229,6 +199,7 @@ export default function CreateProjectForm(props: Props) {
   }, [projectType]);
 
   if (!storedValues && draft_id) return <Spinner />;
+  if (created) return <ProjectCreationResult result={created} />;
 
   return (
     <FormProvider {...formMethods}>
@@ -236,7 +207,15 @@ export default function CreateProjectForm(props: Props) {
         <form onSubmit={handleSubmit(onSubmit)}>
           <CreateProjectHeader projectType={projectType} />
 
-          <FormColumns nav={<CreateProjectNav projectType={projectType} />}>
+          <FormColumns numbered nav={<CreateProjectNav projectType={projectType} />}>
+            {createProjectError && (
+              <Banner
+                status="critical"
+                title={tc("common:projectCreation.errorTitle", { nsSeparator: ":", keySeparator: "." })}
+              >
+                <p role="alert">{createProjectError}</p>
+              </Banner>
+            )}
             <CreateProjectFields projectType={projectType} onSubmit={onSubmit} />
             <CreateProjectSubmit />
           </FormColumns>

@@ -8,6 +8,7 @@ import { BookmarkIcon, ExternalLinkIcon, StarIcon } from "@heroicons/react/outli
 import BrUserAvatar from "components/brickroom/BrUserAvatar";
 import DetailMap from "components/DetailMap";
 import DetailSection from "components/DetailSection";
+import LicenseSection from "components/partials/project/[id]/LicenseSection";
 import EntityTypeIcon from "components/EntityTypeIcon";
 import { useProject } from "components/layout/FetchProjectLayout";
 import ProjectCardImage from "components/ProjectCardImage";
@@ -16,7 +17,12 @@ import { ProjectType } from "components/types";
 import { useAuth } from "hooks/useAuth";
 
 import BuyBlock from "components/previewCommerce/BuyBlock";
-import { commercePreviewEnabled } from "lib/previewCommerce/flag";
+import { commercePreviewEnabled as commercePreviewFlag } from "lib/previewCommerce/flag";
+import { marketplaceEnabled } from "lib/market/flag";
+import MarketProjectPanel from "components/market/MarketProjectPanel";
+
+// The real marketplace replaces the "coming soon" commerce preview.
+const commercePreviewEnabled = commercePreviewFlag && !marketplaceEnabled;
 import useDppApi from "lib/dpp";
 import type { DppDocument } from "lib/dpp-types";
 import dayjs from "lib/dayjs";
@@ -35,6 +41,8 @@ import { ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import ReviewSection from "./ReviewSection";
 import useFeedbackApi, { type ReviewSummary } from "lib/feedback";
 import StepModelViewer from "./StepModelViewer";
+import { displayNote } from "lib/market/note";
+import { safeExternalUrl } from "lib/safeUrl";
 
 const ProjectTraceability = dynamic(() => import("./ProjectTraceability"), { ssr: false });
 
@@ -62,12 +70,21 @@ interface ProjectSidebarNewProps {
   sidebarRating?: ReviewSummary | null;
   /** Optional block rendered as the first section inside the sticky card (commerce preview buy block). */
   topSlot?: ReactNode;
+  /** Full-bleed marketplace panel (Buy / Get it built), first in the card. */
+  marketSlot?: ReactNode;
   /** LOSH mirror: the entry is reference material, so it swaps the type CTAs for source links. */
   isResource?: boolean;
 }
 
 /** Redesigned sidebar following DTEC prototype */
-function ProjectSidebarNew({ project, projectType, sidebarRating, topSlot, isResource }: ProjectSidebarNewProps) {
+function ProjectSidebarNew({
+  project,
+  projectType,
+  sidebarRating,
+  topSlot,
+  marketSlot,
+  isResource,
+}: ProjectSidebarNewProps) {
   const { t } = useTranslation("common");
   const { user } = useAuth();
 
@@ -75,9 +92,9 @@ function ProjectSidebarNew({ project, projectType, sidebarRating, topSlot, isRes
   const meta = (project.metadata || {}) as Record<string, any>;
   const price = meta.price as string | undefined;
   const availability = meta.availability as string | undefined;
-  const websiteLink = meta.websiteLink as string | undefined;
-  const license = project.license || (meta.licenses as Array<{ licenseId?: string }> | undefined)?.[0]?.licenseId;
-  const licensor = project.licensor || (meta.licensor as string | undefined);
+  // User-written links: only http(s) becomes an href (F14).
+  const websiteLink = safeExternalUrl(meta.websiteLink);
+  const repoUrl = safeExternalUrl(project.repo);
   const importedOn = (meta.addedOn || meta.createdAt || meta.importedAt) as string | undefined;
   const basedOnDesignMeta = meta.basedOnDesign as { id?: string; name?: string } | string | undefined;
   const designId = basedOnDesignMeta
@@ -118,6 +135,8 @@ function ProjectSidebarNew({ project, projectType, sidebarRating, topSlot, isRes
           backgroundColor: "#fff",
         }}
       >
+        {marketSlot}
+
         {/* Commerce preview buy block — unified into this card, above the title.
             When the sidebar's own title/CTA section is hidden, the following
             section supplies its own <hr>, so skip the trailing divider here. */}
@@ -177,9 +196,9 @@ function ProjectSidebarNew({ project, projectType, sidebarRating, topSlot, isRes
                 >
                   {t("Importing from LOSH is unavailable")}
                 </p>
-                {project.repo && (
+                {repoUrl && (
                   <a
-                    href={project.repo}
+                    href={repoUrl}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="w-full flex items-center justify-center gap-2 no-underline cursor-pointer hover:bg-ifr-hover transition-colors mt-2"
@@ -338,7 +357,7 @@ function ProjectSidebarNew({ project, projectType, sidebarRating, topSlot, isRes
                 {projectType === ProjectType.PRODUCT &&
                   (websiteLink ? (
                     <a
-                      href={websiteLink.startsWith("http") ? websiteLink : `https://${websiteLink}`}
+                      href={websiteLink}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="w-full flex items-center justify-center gap-2 no-underline cursor-pointer hover:bg-ifr-hover transition-colors"
@@ -538,34 +557,6 @@ function ProjectSidebarNew({ project, projectType, sidebarRating, topSlot, isRes
               {importedOn && (
                 <p className="mt-1 mb-0 text-ifr-text-secondary" style={{ fontSize: "var(--ifr-fs-sm)" }}>
                   {t("Mirrored on {{date}}", { date: dayjs(importedOn).format("YYYY-MM-DD") })}
-                </p>
-              )}
-            </div>
-          </>
-        )}
-
-        {/* License provenance */}
-        {(license || licensor) && (
-          <>
-            <hr className="border-t border-[#c9cccf] m-0 mx-4" />
-            <div className="px-4 py-4">
-              <p
-                className="text-ifr-text-secondary mb-2"
-                style={{ fontFamily: "var(--ifr-font-body)", fontSize: "var(--ifr-fs-sm)" }}
-              >
-                {t("License")}
-              </p>
-              {license && (
-                <p
-                  className="m-0 text-ifr-text-primary break-words"
-                  style={{ fontFamily: "var(--ifr-font-body)", fontSize: "var(--ifr-fs-base)", fontWeight: 600 }}
-                >
-                  {license}
-                </p>
-              )}
-              {licensor && (
-                <p className="mt-1 mb-0 text-ifr-text-secondary" style={{ fontSize: "var(--ifr-fs-sm)" }}>
-                  {t("Licensed by {{licensor}}", { licensor })}
                 </p>
               )}
             </div>
@@ -1458,7 +1449,7 @@ interface ProjectDetailNewProps {
 export default function ProjectDetailNew({ isResource = false }: ProjectDetailNewProps = {}) {
   const { t } = useTranslation("common");
   const router = useRouter();
-  const { project, isOwner } = useProject();
+  const { project, editAccess } = useProject();
   const projectType = getProjectType(project);
   const color = typeColors[projectType] || "var(--ifr-green)";
   const images = useMemo(() => findProjectImages(project), [project]);
@@ -1624,7 +1615,7 @@ export default function ProjectDetailNew({ isResource = false }: ProjectDetailNe
 
             {/* Actions */}
             <div className="flex items-center gap-3 shrink-0 ml-4">
-              {isOwner && (
+              {editAccess?.status === "controller" && (
                 <Link href={`/project/${project.id}/edit`}>
                   <a
                     className="flex items-center gap-1.5 px-3 bg-ifr-surface border border-ifr hover:bg-ifr-hover transition-colors no-underline"
@@ -1788,7 +1779,7 @@ export default function ProjectDetailNew({ isResource = false }: ProjectDetailNe
               sectionId="overview"
             >
               <div className="flex flex-col gap-6">
-                {project.note && <ReadMoreMarkdown html={MdParser.render(project.note)} />}
+                {displayNote(project.note) && <ReadMoreMarkdown html={MdParser.render(displayNote(project.note))} />}
 
                 {/* Tags */}
                 {tags.length > 0 && (
@@ -1800,6 +1791,8 @@ export default function ProjectDetailNew({ isResource = false }: ProjectDetailNe
                 )}
               </div>
             </DetailSection>
+
+            <LicenseSection project={project} color={color} />
 
             <ProjectTraceability key={project.id} projectId={project.id!} />
 
@@ -2441,6 +2434,15 @@ export default function ProjectDetailNew({ isResource = false }: ProjectDetailNe
             projectType={projectType}
             sidebarRating={sidebarRating}
             isResource={isResource}
+            marketSlot={
+              marketplaceEnabled && !isResource && project.id ? (
+                <MarketProjectPanel
+                  projectId={project.id}
+                  projectType={projectType}
+                  isOwner={editAccess?.status === "controller"}
+                />
+              ) : undefined
+            }
             topSlot={
               commercePreviewEnabled && projectType === ProjectType.PRODUCT && !isResource ? (
                 <BuyBlock embedded />
@@ -2457,6 +2459,15 @@ export default function ProjectDetailNew({ isResource = false }: ProjectDetailNe
           projectType={projectType}
           sidebarRating={sidebarRating}
           isResource={isResource}
+          marketSlot={
+            marketplaceEnabled && !isResource && project.id ? (
+              <MarketProjectPanel
+                projectId={project.id}
+                projectType={projectType}
+                isOwner={editAccess?.status === "controller"}
+              />
+            ) : undefined
+          }
           topSlot={
             commercePreviewEnabled && projectType === ProjectType.PRODUCT && !isResource ? (
               <BuyBlock embedded />

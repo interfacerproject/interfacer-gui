@@ -14,6 +14,7 @@
 // You should have received a copy of the GNU Affero General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
+import { marketplaceEnabled } from "lib/market/flag";
 import { commercePreviewEnabled } from "lib/previewCommerce/flag";
 import { formatEur, MOCK_PRODUCT, variantById } from "lib/previewCommerce/mockData";
 import { useTranslation } from "next-i18next";
@@ -21,13 +22,14 @@ import { useTranslation } from "next-i18next";
 /**
  * Flag-gated price / stock line shown on product cards for the commerce
  * preview: "From €X" + variant count on the left, stock line on the right.
- * Uses the shared mock data — real products carry no commerce pricing yet.
+ * Uses the shared mock data. With the real marketplace on, cards show real
+ * offers instead (CatalogOfferRow), so the mock line steps aside.
  */
 export default function CardPriceRow() {
   // `common` is loaded on every page that renders a product card; strings carry
   // an explicit defaultValue so they render even before the key is translated.
   const { t } = useTranslation("common");
-  if (!commercePreviewEnabled) return null;
+  if (!commercePreviewEnabled || marketplaceEnabled) return null;
 
   const from = Math.min(...MOCK_PRODUCT.variants.map(v => v.price));
   const count = MOCK_PRODUCT.variants.length;
