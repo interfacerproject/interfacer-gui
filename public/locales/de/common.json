@@ -498,6 +498,7 @@
   "The seller": "Der Verkäufer",
   "Payment sent": "Zahlung gesendet",
   "{{total}} to {{seller}}, at the price they published.": "{{total}} an {{seller}}, zum veröffentlichten Preis.",
+  "{{total}} to {{seller}}: the price they published, without VAT.": "{{total}} an {{seller}}: der veröffentlichte Preis ohne MwSt.",
   "the seller": "den Verkäufer",
   "you": "Sie",
   "The maker records the finished build and hands it over.": "Der Maker erfasst die fertige Fertigung und übergibt sie.",

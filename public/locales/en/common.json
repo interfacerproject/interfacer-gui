@@ -377,6 +377,7 @@
   "of which VAT {{rate}}": "of which VAT {{rate}}",
   "Price without VAT": "Price without VAT",
   "VAT {{rate}}: reverse charge": "VAT {{rate}}: reverse charge",
+  "{{total}} to {{seller}}: the price they published, without VAT.": "{{total}} to {{seller}}: the price they published, without VAT.",
   "Reverse charge: no VAT is charged; you account for it in your own VAT return.": "Reverse charge: no VAT is charged; you account for it in your own VAT return.",
   "You and the seller are in the same country: VAT is charged.": "You and the seller are in the same country: VAT is charged.",
   "Sales to or from Northern Ireland: VAT is charged.": "Sales to or from Northern Ireland: VAT is charged.",

@@ -14,7 +14,7 @@ import { NextPageWithLayout } from "../../_app";
 import { useAuth } from "hooks/useAuth";
 import { useMarketClient } from "hooks/useMarketClient";
 import { useMarketResources } from "hooks/useMarketResources";
-import type { Order, Receipt } from "lib/market/types";
+import type { CartVat, Order, Receipt } from "lib/market/types";
 import {
   buildReference,
   eur,
@@ -25,6 +25,7 @@ import {
   orderStage,
   orderUpcoming,
 } from "lib/market/format";
+import { paidSentence } from "lib/market/vat-summary";
 import { Drawing, MarketNotice, Panel, TypeChip, heading, mono } from "components/market/ui";
 import { ProgressSteps, TraceEntry, TraceLog, receiptIds, useStageLabel } from "components/market/OrderProgress";
 import { AfterSalePanel } from "components/market/AfterSalePanel";
@@ -134,7 +135,7 @@ const OrderPage: NextPageWithLayout = () => {
       when: paidAt,
       title: t("Payment sent"),
       action: "transfer",
-      detail: t("{{total}} to {{seller}}, at the price they published.", {
+      detail: t(paidSentence(order.metadata?.interfacer_vat as CartVat | undefined), {
         total: paid != null ? eur(paid) : "",
         seller: maker ?? t("the seller"),
       }),

@@ -52,6 +52,14 @@ export function payableEur(vat: CartVat | null | undefined, listedEur: number): 
   return vat ? vat.charged_cents / 100 : listedEur;
 }
 
+// The payment on the buyer's own order: at the published price, or at that price
+// without VAT.
+export function paidSentence(vat: CartVat | null | undefined): string {
+  return vat?.kind === "reverse_charge"
+    ? "{{total}} to {{seller}}: the price they published, without VAT."
+    : "{{total}} to {{seller}}, at the price they published.";
+}
+
 // What the seller writes on the invoice of a reverse-charge sale of goods:
 // guidance, pending the fiscal review (gui #942). English always, plus the
 // seller's own language where we have it.

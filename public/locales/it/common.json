@@ -501,6 +501,7 @@
   "The seller": "Il venditore",
   "Payment sent": "Pagamento inviato",
   "{{total}} to {{seller}}, at the price they published.": "{{total}} a {{seller}}, al prezzo pubblicato.",
+  "{{total}} to {{seller}}: the price they published, without VAT.": "{{total}} a {{seller}}: il prezzo pubblicato, senza IVA.",
   "the seller": "il venditore",
   "you": "te",
   "The maker records the finished build and hands it over.": "Il maker registra la produzione completata e la consegna.",

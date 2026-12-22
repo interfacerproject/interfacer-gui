@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   invoiceWording,
+  paidSentence,
   payableEur,
   percentToBps,
   ratePresets,
@@ -126,4 +127,10 @@ test("what the buyer pays: the listed price until the server decides, then the a
   assert.equal(payableEur(null, 39.9), 39.9);
   assert.equal(payableEur(base, 39.9), 39.9);
   assert.equal(payableEur(rc, 39.9), 32.7);
+});
+
+test("the buyer's order says when the price was paid without VAT", () => {
+  assert.equal(paidSentence(rc), "{{total}} to {{seller}}: the price they published, without VAT.");
+  assert.equal(paidSentence(base), "{{total}} to {{seller}}, at the price they published.");
+  assert.equal(paidSentence(undefined), "{{total}} to {{seller}}, at the price they published.");
 });
