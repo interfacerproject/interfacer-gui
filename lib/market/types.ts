@@ -363,6 +363,7 @@ export interface JourneyState {
   captured?: boolean; // charged (Stripe products: only at delivery)
   receipt?: Receipt;
   quantity?: number; // stock: the units in the cart's single line
+  amountCents?: number; // Stripe: what the opened payment charges (the net under reverse charge)
 }
 
 export type Result<T> = { ok: true; data: T } | { ok: false; reason: string };

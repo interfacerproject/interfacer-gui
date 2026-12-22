@@ -32,7 +32,7 @@ import type { PaymentConfirmation } from "lib/market/client";
 import { mountPayment, resumeConfirmation, type MountedPayment } from "lib/market/stripe";
 import { eur, eurCents, onhandRefusal, processLabel, unitCount } from "lib/market/format";
 import { businessBilling, normalizeVat, vatProblem, type BusinessForm } from "lib/market/vat";
-import { vatSummary } from "lib/market/vat-summary";
+import { payableEur, vatSummary } from "lib/market/vat-summary";
 import UnitStepper from "components/market/UnitStepper";
 import { newOrderNotice, sendMarketNotice } from "lib/market/notify";
 import { Avatar, Drawing, MarketNotice, Panel, TypeChip, heading, primaryButton } from "components/market/ui";
@@ -262,6 +262,7 @@ const Checkout: NextPageWithLayout = () => {
   // The VAT treatment the server applied with the payment (#1008): what is charged.
   const [vat, setVat] = useState<CartVat | null>(null);
   const vatView = vatSummary(vat);
+  const payable = payableEur(vat, total);
   const continueToPayment = async () => {
     if (!item) return;
     setBusy(true);
@@ -403,7 +404,7 @@ const Checkout: NextPageWithLayout = () => {
           itemId: resourceIds[0],
           itemName: (item.kind === "stock" ? resources[item.resourceId]?.name : item.designName) || item.kind,
           buyerName: user?.name ?? "",
-          totalEur: total,
+          totalEur: res.data.amountCents != null ? res.data.amountCents / 100 : total,
           sellerId,
         }),
         user?.ulid
@@ -736,7 +737,7 @@ const Checkout: NextPageWithLayout = () => {
                       : t("Signing and placing your order…")
                     : stripe && !session
                     ? t("Continue to payment · {{total}}", { total: eur(total) })
-                    : t("Place order · {{total}}", { total: eur(total) })}
+                    : t("Place order · {{total}}", { total: eur(payable) })}
                 </button>
                 <p className="m-0 text-[13px] text-ifr-text-secondary text-center">
                   {own
@@ -830,11 +831,7 @@ const Checkout: NextPageWithLayout = () => {
                     <div className="flex justify-between gap-3 pt-2 border-t border-[#e3e4e6]">
                       <dt className="font-semibold text-[16px]">{t("Total")}</dt>
                       <dd className="m-0 text-[22px]" style={heading} data-testid="market-checkout-total">
-                        {vat
-                          ? eurCents(vat.charged_cents)
-                          : item.kind === "build"
-                          ? eurCents(item.match.quote.total_price_cents)
-                          : eur(total)}
+                        {eur(payable)}
                       </dd>
                     </div>
                   </dl>

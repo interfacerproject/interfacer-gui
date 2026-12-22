@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   invoiceWording,
+  payableEur,
   percentToBps,
   ratePresets,
   rateLabel,
@@ -119,4 +120,10 @@ test("the seller reads why a business buyer was charged VAT", () => {
   assert.match(sellerReason("shipping_country")!, /shipped to/);
   assert.match(sellerReason("seller_vies_invalid")!, /your VAT number/);
   assert.match(sellerReason("buyer_vies_invalid")!, /buyer's VAT number/);
+});
+
+test("what the buyer pays: the listed price until the server decides, then the amount it charges", () => {
+  assert.equal(payableEur(null, 39.9), 39.9);
+  assert.equal(payableEur(base, 39.9), 39.9);
+  assert.equal(payableEur(rc, 39.9), 32.7);
 });

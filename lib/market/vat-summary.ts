@@ -46,6 +46,12 @@ export function vatSummary(vat: CartVat | null | undefined): { rows: SummaryRow[
   };
 }
 
+// What the buyer pays, in EUR: the listed price until the server has decided the
+// treatment, then the amount it charges (the net under reverse charge).
+export function payableEur(vat: CartVat | null | undefined, listedEur: number): number {
+  return vat ? vat.charged_cents / 100 : listedEur;
+}
+
 // What the seller writes on the invoice of a reverse-charge sale of goods:
 // guidance, pending the fiscal review (gui #942). English always, plus the
 // seller's own language where we have it.

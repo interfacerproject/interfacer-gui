@@ -786,6 +786,13 @@ test("VAT (#1008): the payment's treatment reaches the checkout; reverse charge 
   await client.connect();
   const out = await client.preparePayment("stock", "var_1", {});
   assert.deepEqual(out.ok && [out.data.amountCents, out.data.vat], [1635, vat]);
+  // The page keeps the journey in localStorage and may be reloaded by a bank
+  // redirect: the seller is still told the amount that was charged.
+  const paid = await client.purchase("stock", "var_1", JSON.parse(JSON.stringify(out.ok && out.data)), undefined, {
+    confirm: async () => undefined,
+    save: () => undefined,
+  });
+  assert.equal(paid.ok && paid.data.amountCents, 1635);
 });
 
 test("VAT (#1008): a seller reads their tax profile and signs a new one with exactly its params", async () => {
