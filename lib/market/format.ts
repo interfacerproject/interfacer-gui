@@ -8,6 +8,7 @@
 import type {
   Capabilities,
   ListingBinding,
+  OfferKind,
   Order,
   OrderItem,
   Receipt,
@@ -124,6 +125,12 @@ export function orderLine(order: Order): OrderItem | undefined {
 
 export function orderKind(order: Order): OrderKind {
   return orderLine(order)?.metadata?.interfacer_build ? "build" : "stock";
+}
+
+// When the buyer's card is charged: a build or a booked service with the order,
+// a product when the seller delivers it (until then the amount is reserved).
+export function chargedWhen(kind: OrderKind, offer?: OfferKind): "order" | "delivery" {
+  return kind === "build" || offer === "service" ? "order" : "delivery";
 }
 
 // A service sold on its own: nothing is shipped or changes hands. Its receipt

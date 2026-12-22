@@ -4,17 +4,16 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  badNumbers,
+  chargedWhen,
   eur,
   fitChecks,
   initials,
   isServiceOrder,
-  listingsOnSale,
   listingUnits,
+  listingsOnSale,
   maxOnSale,
   num,
-  unitCount,
-  badNumbers,
-  sellerEarned,
   orderKind,
   orderPaidEur,
   orderResourceId,
@@ -24,6 +23,8 @@ import {
   parseRejection,
   processLabel,
   receiptIds,
+  sellerEarned,
+  unitCount,
 } from "../../lib/market/format";
 import type { ListingBinding, Order, Receipt, SellerDashboard, SellerOrder } from "../../lib/market/types";
 
@@ -316,4 +317,11 @@ test("an order of several units says how many", () => {
   assert.equal(orderTitle({ id: "o", items: line(1) }, "Aurora"), "Aurora");
   assert.equal(orderTitle({ id: "o", items: line() }, "Aurora"), "Aurora");
   assert.equal(orderTitle({ id: "o" }, "Aurora"), "Aurora");
+});
+
+test("a booking and a build are charged with the order; a product when the seller delivers it", () => {
+  assert.equal(chargedWhen("stock", "service"), "order");
+  assert.equal(chargedWhen("build"), "order");
+  assert.equal(chargedWhen("stock", "product"), "delivery");
+  assert.equal(chargedWhen("stock"), "delivery");
 });

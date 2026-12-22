@@ -31,7 +31,7 @@ import type {
 } from "lib/market/types";
 import type { PaymentConfirmation } from "lib/market/client";
 import { mountPayment, resumeConfirmation, type MountedPayment } from "lib/market/stripe";
-import { eur, eurCents, onhandRefusal, processLabel, unitCount } from "lib/market/format";
+import { chargedWhen, eur, eurCents, onhandRefusal, processLabel, unitCount } from "lib/market/format";
 import { businessBilling, normalizeVat, vatProblem, type BusinessForm } from "lib/market/vat";
 import { payableEur, vatSummary } from "lib/market/vat-summary";
 import UnitStepper from "components/market/UnitStepper";
@@ -688,7 +688,7 @@ const Checkout: NextPageWithLayout = () => {
                       </p>
                     )}
                     <p className="m-0 text-[13px] text-ifr-text-secondary">
-                      {item.kind === "build"
+                      {chargedWhen(item.kind, item.kind === "stock" ? item.offer : undefined) === "order"
                         ? t(
                             "Your card goes to Stripe only; Interfacer never sees it. The payment is taken once the order is placed, and refunded if it is cancelled."
                           )

@@ -53,7 +53,7 @@ import { PRIVATE_BILLING } from "./vat";
 
 // Real payments (Stripe direct charges): the payment is made on the SELLER's
 // Stripe account. The page confirms it with Stripe.js (an authorization only;
-// builds are charged once the order exists, products at delivery) and persists
+// builds and services are charged once the order exists, products at delivery) and persists
 // the journey before a payment method may redirect the browser away.
 export interface PaymentConfirmation {
   confirm(clientSecret: string, stripeAccount: string): Promise<void>;
@@ -496,7 +496,7 @@ export function createMarketClient(opts: MarketClientOptions = {}) {
           throw new MarketError(result.error?.message || "order_refused", 400);
         state.orderId = result.order.id;
       }
-      // Test provider and Stripe builds are charged now; Stripe products when
+      // Test provider, Stripe builds and services are charged now; Stripe products when
       // the seller delivers (the server decides and says which).
       const capture = await signed<{ captured?: boolean }>(
         url("market/store/capture"),

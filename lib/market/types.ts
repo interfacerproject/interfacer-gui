@@ -49,7 +49,7 @@ export interface ScenePayments {
   publishable_key?: string; // Stripe only
   live?: boolean; // Stripe live keys: real money
   charges?: "direct";
-  capture?: { stock: "delivery"; build: "order" };
+  capture?: { stock: "delivery"; build: "order"; service?: "order" };
   authorization_days?: number;
 }
 

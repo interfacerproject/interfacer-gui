@@ -6,7 +6,7 @@
 // Stripe.js is initialized with that account. Card details go from the
 // buyer's browser straight to Stripe (js.stripe.com); neither the GUI nor
 // Medusa ever sees them. Here the payment is only AUTHORIZED: products are
-// charged when the seller delivers, builds once the order exists.
+// charged when the seller delivers, builds and services once the order exists.
 
 import { loadStripe, type Stripe, type StripeElements, type StripePaymentElement } from "@stripe/stripe-js";
 import { MarketError } from "./types";

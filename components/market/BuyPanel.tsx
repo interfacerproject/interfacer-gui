@@ -103,7 +103,9 @@ export default function BuyPanel({ listing, product }: { listing: SceneProduct; 
       ) : null}
       <p className="m-0 text-[12px] leading-[18px] text-ifr-text-secondary">
         {service
-          ? t("Paid to the seller and recorded on Interfacer once the seller has delivered the service.")
+          ? t(
+              "Paid to the seller when you book, and refunded if the booking is cancelled. Recorded on Interfacer once the service is delivered."
+            )
           : t("Paid to the seller and recorded on Interfacer: ownership moves to you on delivery.")}
       </p>
     </section>
