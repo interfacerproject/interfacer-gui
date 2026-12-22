@@ -19,6 +19,7 @@ import type { CartVat, Order, Receipt } from "lib/market/types";
 import {
   buildReference,
   eur,
+  isServiceOrder,
   orderKind,
   orderNumber,
   orderPaidEur,
@@ -26,10 +27,11 @@ import {
   orderStage,
   orderTitle,
   orderUpcoming,
+  receiptIds,
 } from "lib/market/format";
 import { paidSentence } from "lib/market/vat-summary";
 import { Drawing, MarketNotice, Panel, TypeChip, heading, mono } from "components/market/ui";
-import { ProgressSteps, TraceEntry, TraceLog, receiptIds, useStageLabel } from "components/market/OrderProgress";
+import { ProgressSteps, TraceEntry, TraceLog, useStageLabel } from "components/market/OrderProgress";
 import { AfterSalePanel } from "components/market/AfterSalePanel";
 
 export const getStaticPaths: GetStaticPaths = async () => ({ paths: [], fallback: "blocking" });
@@ -113,9 +115,7 @@ const OrderPage: NextPageWithLayout = () => {
   const resource = rid ? resources[rid] : undefined;
   const kind = orderKind(order);
   // A service sold on its own: delivered (performed), not handed over.
-  const service =
-    kind === "stock" &&
-    (receipt?.action === "deliverService" || (!!resource?.specId && resource.specId === specs.specProjectService.id));
+  const service = isServiceOrder(order, receipt, resource?.specId, specs.specProjectService.id);
   const stage = orderStage(order, receipt);
   const title = resource?.name ?? order.items?.[0]?.product_title ?? order.items?.[0]?.title ?? "";
   const maker = build ? resources[build.service_id]?.name : resource?.owner?.name;
@@ -286,24 +286,26 @@ const OrderPage: NextPageWithLayout = () => {
             </div>
           </Panel>
           <AfterSalePanel client={client} orderId={order.id} item={rid ? { id: rid, name: title } : undefined} />
-          <Panel className="p-5 flex flex-col gap-2.5">
-            <p className="m-0 text-[12px] font-semibold uppercase tracking-[0.08em] text-ifr-text-secondary">
-              {t("Digital Product Passport")}
-            </p>
-            {receipt?.dpp_id ? (
-              <p className="m-0 text-[13px] break-all" style={mono}>
-                {receipt.dpp_id}
+          {service ? null : (
+            <Panel className="p-5 flex flex-col gap-2.5">
+              <p className="m-0 text-[12px] font-semibold uppercase tracking-[0.08em] text-ifr-text-secondary">
+                {t("Digital Product Passport")}
               </p>
-            ) : (
-              <p className="m-0 text-[13px] text-ifr-text-secondary">
-                {t("Issued when the item is handed over to you.")}
-              </p>
-            )}
-          </Panel>
+              {receipt?.dpp_id ? (
+                <p className="m-0 text-[13px] break-all" style={mono}>
+                  {receipt.dpp_id}
+                </p>
+              ) : (
+                <p className="m-0 text-[13px] text-ifr-text-secondary">
+                  {t("Issued when the item is handed over to you.")}
+                </p>
+              )}
+            </Panel>
+          )}
           {order.shipping_address?.address_1 ? (
             <Panel className="p-5 flex flex-col gap-1.5">
               <p className="m-0 text-[12px] font-semibold uppercase tracking-[0.08em] text-ifr-text-secondary">
-                {t("Deliver to")}
+                {service ? t("Your address") : t("Deliver to")}
               </p>
               <address className="not-italic text-[14px] leading-[22px]">
                 {order.shipping_address.first_name} {order.shipping_address.last_name}

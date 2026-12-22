@@ -223,12 +223,3 @@ export function TraceLog({ entries }: { entries: TraceEntry[] }) {
     </ol>
   );
 }
-
-export function receiptIds(receipt: Receipt): Array<[string, string]> {
-  const s = receipt.zenflows_sync;
-  const ids: Array<[string, string]> = [];
-  if (s?.process_id) ids.push(["process", s.process_id]);
-  if (s?.creation_event_id) ids.push(["produce", s.creation_event_id]);
-  if (receipt.zenflows_event_id) ids.push(["transfer", receipt.zenflows_event_id]);
-  return ids;
-}
