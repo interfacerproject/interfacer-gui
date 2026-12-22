@@ -15,7 +15,15 @@ import { useAuth } from "hooks/useAuth";
 import { useMarketClient } from "hooks/useMarketClient";
 import { useMarketResources } from "hooks/useMarketResources";
 import type { Order, Receipt } from "lib/market/types";
-import { buildReference, eur, orderKind, orderNumber, orderResourceId, orderStage } from "lib/market/format";
+import {
+  buildReference,
+  eur,
+  orderKind,
+  orderNumber,
+  orderPaidEur,
+  orderResourceId,
+  orderStage,
+} from "lib/market/format";
 import { Drawing, MarketNotice, Panel, TypeChip, heading, mono } from "components/market/ui";
 import { ProgressSteps, TraceEntry, TraceLog, receiptIds, useStageLabel } from "components/market/OrderProgress";
 import { AfterSalePanel } from "components/market/AfterSalePanel";
@@ -103,6 +111,7 @@ const OrderPage: NextPageWithLayout = () => {
   const title = resource?.name ?? order.items?.[0]?.product_title ?? order.items?.[0]?.title ?? "";
   const maker = build ? resources[build.service_id]?.name : resource?.owner?.name;
   const paidAt = order.payment_collections?.flatMap(pc => pc.payments ?? []).find(p => p.captured_at)?.captured_at;
+  const paid = orderPaidEur(order);
   const sync = receipt?.zenflows_sync;
 
   const entries: TraceEntry[] = [];
@@ -124,7 +133,7 @@ const OrderPage: NextPageWithLayout = () => {
       title: t("Payment sent"),
       action: "transfer",
       detail: t("{{total}} to {{seller}}, at the price they published.", {
-        total: order.total != null ? eur(order.total) : "",
+        total: paid != null ? eur(paid) : "",
         seller: maker ?? t("the seller"),
       }),
       signedBy: t("you"),
@@ -253,7 +262,7 @@ const OrderPage: NextPageWithLayout = () => {
               <dl className="m-0 pt-3 mt-1 border-t border-[#e3e4e6] flex justify-between gap-3 text-[15px]">
                 <dt className="font-semibold">{t("Paid")}</dt>
                 <dd className="m-0" style={heading}>
-                  {order.total != null ? eur(order.total) : ""}
+                  {paid != null ? eur(paid) : ""}
                 </dd>
               </dl>
             </div>

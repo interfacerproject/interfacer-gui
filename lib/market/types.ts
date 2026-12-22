@@ -273,7 +273,9 @@ export interface Order {
   items?: OrderItem[];
   shipping_address?: Partial<ShippingAddress> | null;
   status?: string;
-  payment_collections?: Array<{ payments?: Array<{ captured_at?: string | null; canceled_at?: string | null }> }>;
+  payment_collections?: Array<{
+    payments?: Array<{ amount?: number; captured_at?: string | null; canceled_at?: string | null }>;
+  }>;
   [k: string]: unknown;
 }
 

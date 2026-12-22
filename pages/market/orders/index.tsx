@@ -13,7 +13,15 @@ import { useAuth } from "hooks/useAuth";
 import { useMarketClient } from "hooks/useMarketClient";
 import { useMarketResources } from "hooks/useMarketResources";
 import type { Order, Receipt } from "lib/market/types";
-import { buildReference, eur, orderKind, orderNumber, orderResourceId, orderStage } from "lib/market/format";
+import {
+  buildReference,
+  eur,
+  orderKind,
+  orderNumber,
+  orderPaidEur,
+  orderResourceId,
+  orderStage,
+} from "lib/market/format";
 import { Drawing, MarketHero, MarketNotice, TypeChip, heading } from "components/market/ui";
 import { StageChip } from "components/market/OrderProgress";
 
@@ -103,6 +111,7 @@ const MyOrders: NextPageWithLayout = () => {
               const build = buildReference(o);
               const maker = build ? resources[build.service_id]?.name : r?.owner?.name;
               const receipt = receipts.find(x => x.order_id === o.id) ?? null;
+              const paid = orderPaidEur(o);
               const title = r?.name ?? o.items?.[0]?.product_title ?? o.items?.[0]?.title ?? orderNumber(o);
               return (
                 <li key={o.id}>
@@ -141,7 +150,7 @@ const MyOrders: NextPageWithLayout = () => {
                         </span>
                       </div>
                       <span className="text-[18px]" style={heading}>
-                        {o.total != null ? eur(o.total) : ""}
+                        {paid != null ? eur(paid) : ""}
                       </span>
                       <StageChip stage={orderStage(o, receipt)} kind={kind} />
                     </a>

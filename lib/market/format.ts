@@ -209,6 +209,15 @@ export function orderPaid(order: Order): boolean {
   return !!order.payment_collections?.some(pc => pc.payments?.some(p => !!p.captured_at || !p.canceled_at));
 }
 
+// What the buyer paid, in euro. Not order.total: Medusa takes every refund off
+// it, and the payment keeps what was charged. A released authorization (declined
+// or cancelled before capture) paid nothing. Null: unknown.
+export function orderPaidEur(order: Order): number | null {
+  const payments = order.payment_collections?.flatMap(pc => pc.payments ?? []) ?? [];
+  if (!payments.length || payments.some(p => p.amount == null)) return order.total ?? null;
+  return payments.filter(p => p.captured_at || !p.canceled_at).reduce((sum, p) => sum + Number(p.amount), 0);
+}
+
 // placed → paid → made (handed over; the Interfacer record may still be
 // syncing) → recorded (the handover is on the ledger, or local-only); or canceled.
 export type OrderStage = "placed" | "paid" | "made" | "recorded" | "canceled";

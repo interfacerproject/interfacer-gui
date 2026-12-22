@@ -15,6 +15,7 @@ import {
   badNumbers,
   sellerEarned,
   orderKind,
+  orderPaidEur,
   orderResourceId,
   orderStage,
   parseRejection,
@@ -261,4 +262,20 @@ test("milestoneRefusal: why a delivery was refused, before any capture (#969, #9
     'This handover can\'t be recorded in Interfacer ({{detail}}). Nothing was charged; tell the marketplace operator.|{"detail":"zenflows_unit_required"}'
   );
   assert.equal(milestoneRefusal("seller_order_required", t), "seller_order_required");
+});
+
+test("what the buyer paid does not shrink when money comes back", () => {
+  // Medusa takes refunds off order.total; the payment keeps what was charged.
+  const refunded = {
+    total: 25,
+    payment_collections: [{ payments: [{ amount: 30, captured_at: "2026-11-27T00:00:00Z", canceled_at: null }] }],
+  };
+  assert.equal(orderPaidEur({ id: "o", ...refunded }), 30);
+  // Declined or cancelled before capture: the bank released the money.
+  const released = [{ payments: [{ amount: 48, captured_at: null, canceled_at: "2026-11-27T00:00:00Z" }] }];
+  assert.equal(orderPaidEur({ id: "o", total: 48, payment_collections: released }), 0);
+  // No payment, or no amounts, in the answer: the order's own total.
+  assert.equal(orderPaidEur({ id: "o", total: 48 }), 48);
+  assert.equal(orderPaidEur({ id: "o", total: 48, payment_collections: [{ payments: [{ captured_at: "x" }] }] }), 48);
+  assert.equal(orderPaidEur({ id: "o" }), null);
 });
