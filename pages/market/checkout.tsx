@@ -586,7 +586,9 @@ const Checkout: NextPageWithLayout = () => {
                         onChange={e => setCompany(c => ({ ...c, same_as_delivery: e.target.checked }))}
                         data-testid="market-checkout-same-billing"
                       />
-                      {t("The billing address is the delivery address")}
+                      {service
+                        ? t("The billing address is the address above")
+                        : t("The billing address is the delivery address")}
                     </label>
                     {company.same_as_delivery ? null : (
                       <fieldset className="m-0 p-0 border-0 flex flex-col gap-3">
@@ -717,6 +719,8 @@ const Checkout: NextPageWithLayout = () => {
                             count: payments.return_window_days,
                           }
                         )
+                      : service
+                      ? t("You can ask to cancel until the seller marks it delivered.")
                       : t(
                           "You can ask to cancel until it is delivered, and to return it within {{count}} days of delivery.",
                           {
@@ -768,8 +772,8 @@ const Checkout: NextPageWithLayout = () => {
                   height={150}
                   chip={
                     <TypeChip
-                      type={item.kind === "stock" ? "product" : "build"}
-                      label={item.kind === "stock" ? t("Product") : t("Build")}
+                      type={item.kind === "build" ? "build" : service ? "service" : "product"}
+                      label={item.kind === "build" ? t("Build") : service ? t("Service") : t("Product")}
                     />
                   }
                 />
@@ -817,7 +821,7 @@ const Checkout: NextPageWithLayout = () => {
                       <>
                         {inStock > 1 ? (
                           <UnitStepper
-                            label={t("Quantity")}
+                            label={service ? t("Bookings") : t("Quantity")}
                             value={units}
                             onChange={setUnits}
                             min={1}

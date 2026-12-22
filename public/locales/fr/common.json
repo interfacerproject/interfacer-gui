@@ -884,5 +884,9 @@
   "{{seller}} delivered the service to you.": "{{seller}} a effectué le service pour vous.",
   "Contact and invoice {{company}}": "Contacter et facturer {{company}}",
   "Contact the buyer": "Contacter l'acheteur",
-  "Buyer's address": "Adresse de l'acheteur"
+  "Buyer's address": "Adresse de l'acheteur",
+  "Book {{count}} · {{total}}": "En réserver {{count}} · {{total}}",
+  "Update bookings": "Mettre à jour les réservations",
+  "You can ask to cancel until the seller marks it delivered.": "Vous pouvez demander l'annulation tant que le vendeur ne l'a pas marqué comme livré.",
+  "The billing address is the address above": "L'adresse de facturation est l'adresse ci-dessus"
 }

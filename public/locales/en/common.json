@@ -414,5 +414,9 @@
   "Write on the invoice:": "Write on the invoice:",
   "{{rate}} VAT included: {{amount}}": "{{rate}} VAT included: {{amount}}",
   "VIES consultation:": "VIES consultation:",
-  "VAT number:": "VAT number:"
+  "VAT number:": "VAT number:",
+  "Book {{count}} · {{total}}": "Book {{count}} · {{total}}",
+  "Update bookings": "Update bookings",
+  "You can ask to cancel until the seller marks it delivered.": "You can ask to cancel until the seller marks it delivered.",
+  "The billing address is the address above": "The billing address is the address above"
 }

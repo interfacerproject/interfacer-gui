@@ -87,7 +87,10 @@ export default function BuyPanel({ listing, product }: { listing: SceneProduct; 
             data-testid="market-buy-stock"
           >
             {count > 1 && amount != null
-              ? t("Buy {{count}} · {{total}}", { count, total: eur(amount * count) })
+              ? t(service ? "Book {{count}} · {{total}}" : "Buy {{count}} · {{total}}", {
+                  count,
+                  total: eur(amount * count),
+                })
               : service
               ? t("Book now")
               : t("Buy now")}

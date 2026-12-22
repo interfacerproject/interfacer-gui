@@ -114,7 +114,7 @@ export default function StockEditor({
           onClick={() => n !== null && save(n)}
           data-testid="market-stock-save"
         >
-          {busy ? t("Signing…") : t("Update stock")}
+          {busy ? t("Signing…") : service ? t("Update bookings") : t("Update stock")}
         </button>
         {units.available > 0 ? (
           <button
