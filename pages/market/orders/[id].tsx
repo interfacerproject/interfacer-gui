@@ -23,6 +23,7 @@ import {
   orderPaidEur,
   orderResourceId,
   orderStage,
+  orderUpcoming,
 } from "lib/market/format";
 import { Drawing, MarketNotice, Panel, TypeChip, heading, mono } from "components/market/ui";
 import { ProgressSteps, TraceEntry, TraceLog, receiptIds, useStageLabel } from "components/market/OrderProgress";
@@ -112,6 +113,7 @@ const OrderPage: NextPageWithLayout = () => {
   const maker = build ? resources[build.service_id]?.name : resource?.owner?.name;
   const paidAt = order.payment_collections?.flatMap(pc => pc.payments ?? []).find(p => p.captured_at)?.captured_at;
   const paid = orderPaidEur(order);
+  const upcoming = orderUpcoming(order, receipt);
   const sync = receipt?.zenflows_sync;
 
   const entries: TraceEntry[] = [];
@@ -138,7 +140,7 @@ const OrderPage: NextPageWithLayout = () => {
       }),
       signedBy: t("you"),
     });
-  if (!receipt)
+  if (upcoming === "handover")
     entries.unshift({
       upcoming: true,
       title: kind === "build" ? t("Built and handed over") : t("Delivered"),
@@ -148,13 +150,13 @@ const OrderPage: NextPageWithLayout = () => {
           ? t("The maker records the finished build and hands it over.")
           : t("The seller hands it over to you."),
     });
-  else if (sync && sync.status !== "done")
+  else if (upcoming === "record")
     entries.unshift({
       upcoming: true,
       title: t("Recorded on Interfacer"),
       action: "ledger",
       detail:
-        sync.status === "blocked"
+        sync?.status === "blocked"
           ? t("The record is on hold; the marketplace team is looking at it.")
           : t("Waiting for the seller to sign the record of this handover."),
     });
@@ -231,7 +233,11 @@ const OrderPage: NextPageWithLayout = () => {
               {t("Each step is signed by whoever did it and recorded on Interfacer.")}
             </p>
           </div>
-          <TraceLog entries={entries} />
+          {entries.length ? (
+            <TraceLog entries={entries} />
+          ) : (
+            <p className="m-0 text-[14px] text-ifr-text-secondary">{t("This order was cancelled.")}</p>
+          )}
         </section>
 
         <aside className="flex-[1_1_340px] min-w-0 flex flex-col gap-4">

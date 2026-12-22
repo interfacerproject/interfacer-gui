@@ -18,6 +18,7 @@ import {
   orderPaidEur,
   orderResourceId,
   orderStage,
+  orderUpcoming,
   parseRejection,
   processLabel,
 } from "../../lib/market/format";
@@ -278,4 +279,13 @@ test("what the buyer paid does not shrink when money comes back", () => {
   assert.equal(orderPaidEur({ id: "o", total: 48 }), 48);
   assert.equal(orderPaidEur({ id: "o", total: 48, payment_collections: [{ payments: [{ captured_at: "x" }] }] }), 48);
   assert.equal(orderPaidEur({ id: "o" }), null);
+});
+
+test("a cancelled order has nothing coming next", () => {
+  const paid = { payment_collections: [{ payments: [{ captured_at: "2026-11-27T00:00:00Z", canceled_at: null }] }] };
+  const receipt = (status: string) => ({ zenflows_sync: { status } } as Receipt);
+  assert.equal(orderUpcoming({ id: "o", ...paid }, null), "handover");
+  assert.equal(orderUpcoming({ id: "o", status: "canceled", ...paid }, null), null);
+  assert.equal(orderUpcoming({ id: "o", ...paid }, receipt("pending")), "record");
+  assert.equal(orderUpcoming({ id: "o", ...paid }, receipt("done")), null);
 });

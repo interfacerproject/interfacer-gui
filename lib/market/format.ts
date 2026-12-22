@@ -230,6 +230,14 @@ export function orderStage(order: Order, receipt: Receipt | null | undefined): O
   return "recorded";
 }
 
+// The step still to come on the order's trace: the handover, then its Interfacer
+// record. A cancelled order has none.
+export function orderUpcoming(order: Order, receipt: Receipt | null | undefined): "handover" | "record" | null {
+  if (order.status === "canceled") return null;
+  if (!receipt) return "handover";
+  return receipt.zenflows_sync && receipt.zenflows_sync.status !== "done" ? "record" : null;
+}
+
 // Shown on order lists: the order's short human number.
 export function orderNumber(order: Order): string {
   return order.display_id != null ? `#${order.display_id}` : order.id.slice(-6).toUpperCase();
