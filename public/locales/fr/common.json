@@ -881,5 +881,8 @@
   "{{count}} bookings available": "{{count}} réservations disponibles",
   "{{count}} bookings open": "{{count}} réservations ouvertes",
   "{{count}} bookings open.": "{{count}} réservations ouvertes.",
-  "{{seller}} delivered the service to you.": "{{seller}} a effectué le service pour vous."
+  "{{seller}} delivered the service to you.": "{{seller}} a effectué le service pour vous.",
+  "Contact and invoice {{company}}": "Contacter et facturer {{company}}",
+  "Contact the buyer": "Contacter l'acheteur",
+  "Buyer's address": "Adresse de l'acheteur"
 }

@@ -101,6 +101,19 @@ test("invoice wording for the seller: only under reverse charge, in English and 
   assert.equal(nl.length, 1); // no local wording for this country yet: English only
 });
 
+test("a service is invoiced under the rule of services, not as goods shipped to another country", () => {
+  assert.deepEqual(invoiceWording(base, "service"), []);
+  for (const seller_vat of ["IT12345678902", "DE123456789", "FR12345678901", "NL123456789B01"]) {
+    const wording = invoiceWording({ ...rc, seller_vat }, "service");
+    assert.match(wording[0].text, /^Reverse charge.*Art\. 44 and 196 Directive 2006\/112\/EC/);
+    assert.equal(wording.length, seller_vat.startsWith("NL") ? 1 : 2);
+    for (const w of wording)
+      assert.doesNotMatch(w.text, /138|art\. 41|§ 6a|262 ter|[Ii]ntra-?community|intracom|innergemeinschaftliche/);
+  }
+  assert.match(invoiceWording(rc, "service")[1].text, /art\. 7-ter D\.P\.R\. 633\/1972/);
+  assert.deepEqual(invoiceWording(rc, "product"), invoiceWording(rc));
+});
+
 test("the seller picks their rate from their country's VAT rates, or types another one", () => {
   assert.deepEqual(ratePresets("IT12345678902"), [2200, 1000, 500, 400]);
   assert.deepEqual(ratePresets("DE123456789"), [1900, 700]);

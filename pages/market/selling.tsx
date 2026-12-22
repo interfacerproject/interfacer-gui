@@ -320,7 +320,12 @@ const Selling: NextPageWithLayout = () => {
                             </span>
                           )}
                           {o.buyer?.delivery || o.buyer?.business ? (
-                            <BuyerDetailsBlock buyer={o.buyer} open={step === "to_fulfil"} vat={o.vat} />
+                            <BuyerDetailsBlock
+                              buyer={o.buyer}
+                              open={step === "to_fulfil"}
+                              vat={o.vat}
+                              offer={o.offer}
+                            />
                           ) : null}
                           {o.paid ?? o.captured ? (
                             <span className="basis-full flex flex-wrap items-center gap-2">

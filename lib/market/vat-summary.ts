@@ -4,7 +4,7 @@
 // How a VAT treatment (#1008, decided by Medusa) reads to the buyer at checkout
 // and to the seller on the order. Labels are i18n keys (English source text).
 
-import type { CartVat, VatReason } from "./types";
+import type { CartVat, OfferKind, VatReason } from "./types";
 
 export function rateLabel(bps: number): string {
   return `${(bps / 100).toLocaleString("en", { maximumFractionDigits: 2 })}%`;
@@ -60,10 +60,12 @@ export function paidSentence(vat: CartVat | null | undefined): string {
     : "{{total}} to {{seller}}, at the price they published.";
 }
 
-// What the seller writes on the invoice of a reverse-charge sale of goods:
-// guidance, pending the fiscal review (gui #942). English always, plus the
-// seller's own language where we have it.
-const LOCAL_WORDING: Record<string, { lang: string; text: string }> = {
+// What the seller writes on the invoice of a reverse-charge sale: guidance,
+// pending the fiscal review (gui #942). English always, plus the seller's own
+// language where we have it. Goods (an intra-Community supply) and services
+// (taxed where the business buyer is established) follow different articles.
+type Wording = { lang: string; text: string };
+const GOODS_WORDING: Record<string, Wording> = {
   IT: { lang: "it", text: "Operazione non imponibile ai sensi dell'art. 41 D.L. 331/1993 – cessione intracomunitaria" },
   DE: {
     lang: "de",
@@ -72,15 +74,27 @@ const LOCAL_WORDING: Record<string, { lang: string; text: string }> = {
   FR: { lang: "fr", text: "Exonération de TVA, article 262 ter I du CGI – livraison intracommunautaire" },
 };
 
-export function invoiceWording(vat: CartVat | null | undefined): { lang: string; text: string }[] {
+const SERVICE_WORDING: Record<string, Wording> = {
+  IT: {
+    lang: "it",
+    text: "Operazione non soggetta a IVA ai sensi dell'art. 7-ter D.P.R. 633/1972 – inversione contabile",
+  },
+  DE: { lang: "de", text: "Steuerschuldnerschaft des Leistungsempfängers (nicht steuerbar, § 3a Abs. 2 UStG)" },
+  FR: { lang: "fr", text: "Autoliquidation – TVA non applicable en France, article 259-1° du CGI" },
+};
+
+export function invoiceWording(vat: CartVat | null | undefined, offer?: OfferKind): Wording[] {
   if (!vat || vat.kind !== "reverse_charge") return [];
-  const out = [
+  const service = offer === "service";
+  const out: Wording[] = [
     {
       lang: "en",
-      text: "Intra-community supply exempt under Art. 138 Directive 2006/112/EC – VAT due by the customer (reverse charge)",
+      text: service
+        ? "Reverse charge – VAT due by the customer under Art. 44 and 196 Directive 2006/112/EC"
+        : "Intra-community supply exempt under Art. 138 Directive 2006/112/EC – VAT due by the customer (reverse charge)",
     },
   ];
-  const local = LOCAL_WORDING[(vat.seller_vat ?? "").slice(0, 2)];
+  const local = (service ? SERVICE_WORDING : GOODS_WORDING)[(vat.seller_vat ?? "").slice(0, 2)];
   return local ? [...out, local] : out;
 }
 
