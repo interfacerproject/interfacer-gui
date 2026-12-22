@@ -419,5 +419,6 @@
   "Update bookings": "Update bookings",
   "You can ask to cancel until the seller marks it delivered.": "You can ask to cancel until the seller marks it delivered.",
   "The billing address is the address above": "The billing address is the address above",
-  "A delivered service cannot be returned. The seller can still refund you.": "A delivered service cannot be returned. The seller can still refund you."
+  "A delivered service cannot be returned. The seller can still refund you.": "A delivered service cannot be returned. The seller can still refund you.",
+  "Products and services are charged when you mark them delivered: deliver within {{days}} days of the order, or the payment lapses and the order is cancelled.": "Products and services are charged when you mark them delivered: deliver within {{days}} days of the order, or the payment lapses and the order is cancelled."
 }

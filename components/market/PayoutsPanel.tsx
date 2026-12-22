@@ -72,7 +72,7 @@ export function PayoutsPanel({ client }: { client: MarketClient }) {
         </p>
         <p className="m-0 text-ifr-text-secondary">
           {t(
-            "Products are charged when you mark them delivered: deliver within {{days}} days of the order, or the payment lapses and the order is cancelled.",
+            "Products and services are charged when you mark them delivered: deliver within {{days}} days of the order, or the payment lapses and the order is cancelled.",
             { days: data.authorization_days }
           )}
         </p>
