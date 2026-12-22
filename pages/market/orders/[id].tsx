@@ -23,6 +23,7 @@ import {
   orderPaidEur,
   orderResourceId,
   orderStage,
+  orderTitle,
   orderUpcoming,
 } from "lib/market/format";
 import { paidSentence } from "lib/market/vat-summary";
@@ -205,7 +206,7 @@ const OrderPage: NextPageWithLayout = () => {
                 <span style={mono}>{orderNumber(order)}</span>
               </p>
               <h1 className="m-0 text-[30px] leading-[36px] md:text-[40px] md:leading-[44px]" style={heading}>
-                {build ? `${build.quantity} × ${title}` : title}
+                {orderTitle(order, title)}
               </h1>
               <p className="m-0 text-[15px] text-ifr-text-inverse-secondary">
                 {maker

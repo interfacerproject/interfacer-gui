@@ -21,6 +21,7 @@ import {
   orderPaidEur,
   orderResourceId,
   orderStage,
+  orderTitle,
 } from "lib/market/format";
 import { Drawing, MarketHero, MarketNotice, TypeChip, heading } from "components/market/ui";
 import { StageChip } from "components/market/OrderProgress";
@@ -138,7 +139,7 @@ const MyOrders: NextPageWithLayout = () => {
                           <span className="text-[12px] text-ifr-text-secondary">{orderNumber(o)}</span>
                         </span>
                         <strong className="text-[17px] truncate" style={heading}>
-                          {build ? `${build.quantity} × ${title}` : title}
+                          {orderTitle(o, title)}
                         </strong>
                         <span className="text-[13px] text-ifr-text-secondary">
                           {maker

@@ -18,6 +18,7 @@ import {
   orderPaidEur,
   orderResourceId,
   orderStage,
+  orderTitle,
   orderUpcoming,
   parseRejection,
   processLabel,
@@ -288,4 +289,12 @@ test("a cancelled order has nothing coming next", () => {
   assert.equal(orderUpcoming({ id: "o", status: "canceled", ...paid }, null), null);
   assert.equal(orderUpcoming({ id: "o", ...paid }, receipt("pending")), "record");
   assert.equal(orderUpcoming({ id: "o", ...paid }, receipt("done")), null);
+});
+
+test("an order of several units says how many", () => {
+  const line = (quantity?: number) => [{ id: "i", title: "Aurora", quantity }] as Order["items"];
+  assert.equal(orderTitle({ id: "o", items: line(2) }, "Aurora"), "2 × Aurora");
+  assert.equal(orderTitle({ id: "o", items: line(1) }, "Aurora"), "Aurora");
+  assert.equal(orderTitle({ id: "o", items: line() }, "Aurora"), "Aurora");
+  assert.equal(orderTitle({ id: "o" }, "Aurora"), "Aurora");
 });
