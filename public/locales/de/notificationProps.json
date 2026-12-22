@@ -64,5 +64,9 @@
   "Declined": "Abgelehnt",
   "Fulfilled": "Erfüllt",
   "Cancelled": "Storniert",
-  "Answered": "Beantwortet"
+  "Answered": "Beantwortet",
+  "{{actor}} booked {{object}} for {{amount}}": "{{actor}} hat {{object}} für {{amount}} gebucht",
+  "{{actor}} booked {{object}}": "{{actor}} hat {{object}} gebucht",
+  "Perform the service, then mark it delivered in Selling.": "Erbringe die Dienstleistung und markiere sie dann unter Verkaufen als erbracht.",
+  "{{actor}} delivered {{object}}": "{{actor}} hat {{object}} erbracht"
 }

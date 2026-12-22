@@ -14,6 +14,7 @@ import { NextPageWithLayout } from "../../_app";
 import { useAuth } from "hooks/useAuth";
 import { useMarketClient } from "hooks/useMarketClient";
 import { useMarketResources } from "hooks/useMarketResources";
+import { useResourceSpecs } from "hooks/useResourceSpecs";
 import type { CartVat, Order, Receipt } from "lib/market/types";
 import {
   buildReference,
@@ -84,6 +85,7 @@ const OrderPage: NextPageWithLayout = () => {
   const rid = order ? orderResourceId(order) : null;
   const ids = useMemo(() => [rid, build?.service_id].filter((x): x is string => !!x), [rid, build?.service_id]);
   const { resources } = useMarketResources(ids);
+  const specs = useResourceSpecs();
 
   if (!user)
     return (
@@ -108,9 +110,13 @@ const OrderPage: NextPageWithLayout = () => {
     );
   if (!order) return <div className="max-w-[1080px] mx-auto px-4 md:px-10 py-10 h-[420px] animate-pulse" />;
 
-  const kind = orderKind(order);
-  const stage = orderStage(order, receipt);
   const resource = rid ? resources[rid] : undefined;
+  const kind = orderKind(order);
+  // A service sold on its own: delivered (performed), not handed over.
+  const service =
+    kind === "stock" &&
+    (receipt?.action === "deliverService" || (!!resource?.specId && resource.specId === specs.specProjectService.id));
+  const stage = orderStage(order, receipt);
   const title = resource?.name ?? order.items?.[0]?.product_title ?? order.items?.[0]?.title ?? "";
   const maker = build ? resources[build.service_id]?.name : resource?.owner?.name;
   const paidAt = order.payment_collections?.flatMap(pc => pc.payments ?? []).find(p => p.captured_at)?.captured_at;
@@ -123,10 +129,12 @@ const OrderPage: NextPageWithLayout = () => {
     entries.push({
       when: receipt.has_point_in_time,
       title: kind === "build" ? t("Built and handed over") : t("Delivered"),
-      action: kind === "build" ? "produce → transfer" : "transfer",
+      action: kind === "build" ? "produce → transfer" : service ? "deliverService" : "transfer",
       detail:
         kind === "build"
           ? t("{{maker}} recorded the finished build and handed it over to you.", { maker: maker ?? t("The maker") })
+          : service
+          ? t("{{seller}} delivered the service to you.", { seller: maker ?? t("The seller") })
           : t("{{seller}} handed the product over to you.", { seller: maker ?? t("The seller") }),
       signedBy: maker,
       ids: sync?.status === "done" ? receiptIds(receipt) : undefined,
@@ -146,10 +154,12 @@ const OrderPage: NextPageWithLayout = () => {
     entries.unshift({
       upcoming: true,
       title: kind === "build" ? t("Built and handed over") : t("Delivered"),
-      action: kind === "build" ? "produce" : "transfer",
+      action: kind === "build" ? "produce" : service ? "deliverService" : "transfer",
       detail:
         kind === "build"
           ? t("The maker records the finished build and hands it over.")
+          : service
+          ? t("The seller performs the service and marks it delivered.")
           : t("The seller hands it over to you."),
     });
   else if (upcoming === "record")
@@ -221,7 +231,7 @@ const OrderPage: NextPageWithLayout = () => {
               {stageLabel(stage, kind)}
             </span>
           </div>
-          <ProgressSteps stage={stage} kind={kind} />
+          <ProgressSteps stage={stage} kind={kind} service={service} />
         </div>
       </section>
 
@@ -251,8 +261,8 @@ const OrderPage: NextPageWithLayout = () => {
               height={150}
               chip={
                 <TypeChip
-                  type={kind === "build" ? "build" : "product"}
-                  label={kind === "build" ? t("Build") : t("Product")}
+                  type={kind === "build" ? "build" : service ? "service" : "product"}
+                  label={kind === "build" ? t("Build") : service ? t("Service") : t("Product")}
                 />
               }
             />
@@ -263,7 +273,7 @@ const OrderPage: NextPageWithLayout = () => {
               {rid ? (
                 <Link href={`/project/${rid}`}>
                   <a className="text-[13px] font-semibold">
-                    {kind === "build" ? t("View the design") : t("View the product")}
+                    {kind === "build" ? t("View the design") : service ? t("View the service") : t("View the product")}
                   </a>
                 </Link>
               ) : null}

@@ -580,11 +580,31 @@ export function createMarketClient(opts: MarketClientOptions = {}) {
     priceEUR: number,
     units = 1
   ): Promise<Result<{ listing_id: string; stock: StockChange }>> {
+    return listResource("product", resourceId, priceEUR, units);
+  }
+
+  // Sell the person's own Zenflows service on its own (not as the build of a
+  // design): same steps as a product, and `bookings` is how many can be bought
+  // now. Delivering one later records that the service was performed.
+  async function listService(
+    resourceId: string,
+    priceEUR: number,
+    bookings = 1
+  ): Promise<Result<{ listing_id: string; stock: StockChange }>> {
+    return listResource("service", resourceId, priceEUR, bookings);
+  }
+
+  async function listResource(
+    offer: "product" | "service",
+    resourceId: string,
+    priceEUR: number,
+    units: number
+  ): Promise<Result<{ listing_id: string; stock: StockChange }>> {
     try {
       const body = { resource_id: resourceId };
       const created = await ownerSigned<{ binding: { id: string } }>(
-        url("market/listings/live"),
-        "commerce.listing.live.create",
+        url(offer === "service" ? "market/listings/service" : "market/listings/live"),
+        offer === "service" ? "commerce.listing.service.create" : "commerce.listing.live.create",
         body,
         body
       );
@@ -814,6 +834,7 @@ export function createMarketClient(opts: MarketClientOptions = {}) {
     sellerDashboard,
     registerCatalog,
     listProduct,
+    listService,
     markSold,
     signSync,
     setStock,
