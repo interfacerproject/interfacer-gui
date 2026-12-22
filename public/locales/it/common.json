@@ -888,5 +888,6 @@
   "Book {{count}} · {{total}}": "Prenotane {{count}} · {{total}}",
   "Update bookings": "Aggiorna le prenotazioni",
   "You can ask to cancel until the seller marks it delivered.": "Puoi chiedere di annullare finché chi vende non lo segna come consegnato.",
-  "The billing address is the address above": "L'indirizzo di fatturazione è quello qui sopra"
+  "The billing address is the address above": "L'indirizzo di fatturazione è quello qui sopra",
+  "A delivered service cannot be returned. The seller can still refund you.": "Un servizio già consegnato non si può restituire. Chi vende può comunque rimborsarti."
 }

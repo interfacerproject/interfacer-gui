@@ -885,5 +885,6 @@
   "Book {{count}} · {{total}}": "{{count}} buchen · {{total}}",
   "Update bookings": "Buchungen aktualisieren",
   "You can ask to cancel until the seller marks it delivered.": "Du kannst stornieren, bis der Verkäufer sie als erbracht markiert.",
-  "The billing address is the address above": "Die Rechnungsadresse ist die Adresse oben"
+  "The billing address is the address above": "Die Rechnungsadresse ist die Adresse oben",
+  "A delivered service cannot be returned. The seller can still refund you.": "Eine erbrachte Dienstleistung kann nicht zurückgegeben werden. Der Verkäufer kann dir trotzdem etwas erstatten."
 }

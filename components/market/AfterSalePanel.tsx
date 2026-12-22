@@ -30,6 +30,7 @@ export function useAfterSaleReasons() {
       cancellation_after_handover: t("It has already been handed over: ask for a return instead."),
       return_before_handover: t("You can ask for a return once it has been handed over to you."),
       return_window_closed: t("The return period for this order has ended."),
+      return_not_for_services: t("A delivered service cannot be returned. The seller can still refund you."),
       aftersale_case_open: t("There is already an open request on this order."),
       order_fully_refunded: t("This order has been refunded in full."),
       order_canceled: t("This order was cancelled."),
