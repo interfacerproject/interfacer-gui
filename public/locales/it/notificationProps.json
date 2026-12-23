@@ -68,5 +68,12 @@
   "{{actor}} booked {{object}} for {{amount}}": "{{actor}} ha prenotato {{object}} per {{amount}}",
   "{{actor}} booked {{object}}": "{{actor}} ha prenotato {{object}}",
   "Perform the service, then mark it delivered in Selling.": "Svolgi il servizio, poi segnalo come svolto in Vendite.",
-  "{{actor}} delivered {{object}}": "{{actor}} ha svolto {{object}}"
+  "{{actor}} delivered {{object}}": "{{actor}} ha svolto {{object}}",
+  "{{actor}} asks to sell on Interfacer": "{{actor}} chiede di vendere su Interfacer",
+  "They can't put anything on sale until you approve them.": "Non può mettere nulla in vendita finché non dai l'approvazione.",
+  "Review request": "Esamina richiesta",
+  "{{actor}} approved you as a seller": "{{actor}} ti ha approvato come venditore",
+  "{{actor}} did not approve you as a seller": "{{actor}} non ti ha approvato come venditore",
+  "Start selling": "Inizia a vendere",
+  "See details": "Vedi dettagli"
 }

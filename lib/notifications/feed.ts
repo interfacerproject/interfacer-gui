@@ -12,7 +12,14 @@
 
 import dayjs from "../dayjs";
 import { eur, eurCents, SaleStep, saleStep } from "../market/format";
-import { isMarketSubject, MarketNoticeMessage, MarketSubject, marketNoticeLink, toSeller } from "../market/notify";
+import {
+  isMarketSubject,
+  MarketNoticeMessage,
+  MarketSubject,
+  marketNoticeLink,
+  SellerNoticeMessage,
+  toSeller,
+} from "../market/notify";
 import type { SellerOrder } from "../market/types";
 import { AddedAsContributorNotification, MessageSubject, ProposalNotification } from "./types";
 
@@ -249,6 +256,41 @@ function marketCopy(subject: MarketSubject, msg: MarketNoticeMessage, amount: bo
   }
 }
 
+// Asking to sell and its answer. The inbox alone cannot tell whether another
+// administrator has already answered: a request is to do until it is read.
+function sellerItem(m: InboxMessage): FeedItem {
+  const subject = m.content.subject as MarketSubject;
+  const msg = (m.content.message || {}) as SellerNoticeMessage;
+  const base = {
+    id: m.id,
+    unread: !m.read,
+    at: new Date(m.content.data),
+    category: "marketplace" as const,
+    subject,
+    actorId: m.sender,
+    actorName: str(msg.actorName),
+    object: { name: "" },
+    testid: `market-notice-${subject}`,
+  };
+  if (subject === MarketSubject.SELLER_REQUEST)
+    return {
+      ...base,
+      todo: !m.read,
+      kind: "proposal",
+      sentence: "{{actor}} asks to sell on Interfacer",
+      hint: m.read ? undefined : "They can't put anything on sale until you approve them.",
+      action: { label: "Review request", href: "/market/sellers" },
+    };
+  return {
+    ...base,
+    todo: false,
+    kind: msg.approved ? "accepted" : "declined",
+    sentence: msg.approved ? "{{actor}} approved you as a seller" : "{{actor}} did not approve you as a seller",
+    quote: str(msg.reason) || undefined,
+    action: { label: msg.approved ? "Start selling" : "See details", href: "/market/start-selling" },
+  };
+}
+
 function marketItem(m: InboxMessage, status: FeedStatus): FeedItem {
   const subject = m.content.subject as MarketSubject;
   const msg = (m.content.message || {}) as MarketNoticeMessage;
@@ -321,7 +363,12 @@ export function buildFeed(messages: InboxMessage[], status: FeedStatus = {}): Fe
   for (const m of messages) {
     const subject = m?.content?.subject;
     if (!subject) continue;
-    const item = isMarketSubject(subject) ? marketItem(m, status) : contributionItem(m, status);
+    const item =
+      subject === MarketSubject.SELLER_REQUEST || subject === MarketSubject.SELLER_DECISION
+        ? sellerItem(m)
+        : isMarketSubject(subject)
+        ? marketItem(m, status)
+        : contributionItem(m, status);
     if (item && !Number.isNaN(item.at.getTime())) items.push(item);
   }
   return items.sort((a, b) => b.at.getTime() - a.at.getTime() || b.id - a.id);

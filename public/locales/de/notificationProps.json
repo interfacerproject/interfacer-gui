@@ -68,5 +68,12 @@
   "{{actor}} booked {{object}} for {{amount}}": "{{actor}} hat {{object}} für {{amount}} gebucht",
   "{{actor}} booked {{object}}": "{{actor}} hat {{object}} gebucht",
   "Perform the service, then mark it delivered in Selling.": "Erbringe die Dienstleistung und markiere sie dann unter Verkaufen als erbracht.",
-  "{{actor}} delivered {{object}}": "{{actor}} hat {{object}} erbracht"
+  "{{actor}} delivered {{object}}": "{{actor}} hat {{object}} erbracht",
+  "{{actor}} asks to sell on Interfacer": "{{actor}} möchte auf Interfacer verkaufen",
+  "They can't put anything on sale until you approve them.": "Die Person kann nichts anbieten, bis du sie freigibst.",
+  "Review request": "Anfrage prüfen",
+  "{{actor}} approved you as a seller": "{{actor}} hat dich als Verkäufer freigegeben",
+  "{{actor}} did not approve you as a seller": "{{actor}} hat dich nicht als Verkäufer freigegeben",
+  "Start selling": "Verkaufen starten",
+  "See details": "Details ansehen"
 }

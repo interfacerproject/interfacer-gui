@@ -86,6 +86,7 @@ const REASONS: Record<string, string> = {
   interfacer_whole_units_required: "Choose a whole number of units.",
   interfacer_single_line_per_listing_required: "Buy this product once per order.",
   invalid_quantity: "Choose a whole number of units, up to what is available.",
+  seller_not_approved: "This seller can't sell on Interfacer at the moment. Nothing was charged.",
   seller_payouts_not_ready:
     "The seller can't receive payments yet, so this can't be bought right now. Nothing was charged.",
   seller_terms_outdated:

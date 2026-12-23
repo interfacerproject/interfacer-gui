@@ -31,6 +31,7 @@ import type {
   LiveCatalog,
   LiveDesign,
   OwnedResource,
+  SellerApprovalView,
   SellerDashboard,
   ServiceData,
 } from "lib/market/types";
@@ -47,6 +48,7 @@ import {
   withOnhand,
 } from "lib/market/format";
 import AddUnits from "components/market/AddUnits";
+import SellerApprovalPanel, { sellingBlocked } from "components/market/SellerApprovalPanel";
 import StockEditor, { stockRefusal } from "components/market/StockEditor";
 import UnitStepper, { MAX_UNITS } from "components/market/UnitStepper";
 import {
@@ -993,6 +995,7 @@ const StartSelling: NextPageWithLayout = () => {
   const [catalog, setCatalog] = useState<LiveCatalog | null>(null);
   const [listings, setListings] = useState<BuildListing[]>([]);
   const [allListings, setAllListings] = useState<BuildListing[]>([]);
+  const [approval, setApproval] = useState<SellerApprovalView | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const q = router.query as Record<string, string | undefined>;
@@ -1003,12 +1006,15 @@ const StartSelling: NextPageWithLayout = () => {
 
   const refresh = useCallback(async () => {
     if (!user) return;
-    const [d, c, l, all] = await Promise.all([
+    const [d, c, l, all, a] = await Promise.all([
       market.sellerDashboard(),
       market.liveCatalog(),
       market.buildListings({ provider: user.ulid, includeInactive: true }),
       market.buildListings(),
+      market.sellerApproval(),
     ]);
+    // Unknown (an older marketplace): show the page, Medusa refuses if it must.
+    if (a.ok) setApproval(a.data);
     if (d.ok) setDash(d.data);
     else setError(d.reason);
     if (c.ok) setCatalog(c.data);
@@ -1226,6 +1232,8 @@ const StartSelling: NextPageWithLayout = () => {
           </MarketNotice>
         ) : !owned || !dash || !catalog ? (
           <div className="h-[320px] bg-ifr-surface border border-ifr animate-pulse" />
+        ) : sellingBlocked(approval) && active !== "design" ? (
+          <SellerApprovalPanel client={market} approval={approval!} onChange={setApproval} />
         ) : byKind[active].length === 0 ? (
           empty(active)
         ) : active === "service" ? (

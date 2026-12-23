@@ -422,3 +422,23 @@ test("a service sold on its own is booked and delivered, never bought or handed 
   const [product] = buildFeed([newOrder("o2", 1)]);
   assert.equal(product.sentence, "{{actor}} bought {{object}} for {{amount}}");
 });
+
+test("asking to sell is to do for the administrator until read; the answer carries its reason", () => {
+  const at = new Date("2026-12-23T10:00:00Z");
+  const notice = (id: number, read: boolean, subject: string, message: object) => ({
+    id,
+    sender: "S",
+    read,
+    content: { subject, data: at, message },
+  });
+  const [refused, approved, seen, asked] = buildFeed([
+    notice(1, false, "marketSellerRequest", { actorName: "Ada" }),
+    notice(2, true, "marketSellerRequest", { actorName: "Ada" }),
+    notice(3, false, "marketSellerDecision", { actorName: "Bo", approved: true }),
+    notice(4, false, "marketSellerDecision", { actorName: "Bo", approved: false, reason: "Tell us more" }),
+  ]);
+  assert.deepEqual([asked.todo, asked.action.href, asked.category], [true, "/market/sellers", "marketplace"]);
+  assert.equal(seen.todo, false);
+  assert.deepEqual([approved.todo, approved.kind, approved.quote], [false, "accepted", undefined]);
+  assert.deepEqual([refused.kind, refused.quote], ["declined", "Tell us more"]);
+});

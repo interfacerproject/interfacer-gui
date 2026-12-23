@@ -822,3 +822,47 @@ test("VAT (#1008): a seller reads their tax profile and signs a new one with exa
   assert.deepEqual(post.body, profile);
   assert.equal(post.headers["X-Interfacer-Auth"], "SIGNED");
 });
+
+test("seller approval: a request and an administrator's answer sign exactly their params", async () => {
+  const pending = {
+    required: true,
+    status: "pending",
+    note: "Lamps",
+    updated_at: null,
+    is_admin: false,
+    admins: ["A"],
+  };
+  const row = { person_id: "P", person_name: "Ada", status: "approved", revision: 2, note: null };
+  const { fetchImpl, calls } = scriptedFetch({
+    "GET /api/market/market/store/config": { body: STRIPE_SCENE },
+    "POST /api/market/market/store/seller/approval": { body: { created: true, ...pending } },
+    "POST /api/market/market/store/seller-approvals": { body: { approval: row } },
+    "GET /api/market/market/store/seller-approvals": { status: 400, body: { message: "seller_admin_required" } },
+  });
+  const signedOps: any[] = [];
+  const wallet = {
+    personId: "me",
+    sign: async (op: any) => {
+      signedOps.push(op);
+      return "SIGNED";
+    },
+  } as any;
+  const client = createMarketClient({ fetchImpl, wallet });
+  const asked = await client.requestSellerApproval("Lamps");
+  assert.ok(asked.ok && asked.data.created && asked.data.status === "pending");
+  const decision = { person_id: "P", revision: 1, decision: "approve" as const, reason: "" };
+  const answered = await client.decideSellerApproval(decision);
+  assert.deepEqual(answered, { ok: true, data: row });
+  assert.deepEqual(
+    signedOps.map(o => [o.op, o.params, o.person]),
+    [
+      ["commerce.seller.approval.request", { message: "Lamps" }, "me"],
+      ["commerce.seller.approval.decide", decision, "me"],
+    ]
+  );
+  assert.deepEqual(
+    calls.filter(c => c.method === "POST").map(c => c.body),
+    [{ message: "Lamps" }, decision]
+  );
+  assert.deepEqual(await client.sellerApprovals(), { ok: false, reason: "seller_admin_required" });
+});
