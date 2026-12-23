@@ -6,6 +6,7 @@
 // the buyer tells the seller about a new order, the seller tells the buyer the
 // order was built or delivered; after the sale, each side tells the other
 // about a cancellation/return request, the answer and the refund.
+// Someone who asks to sell tells the administrators, who tell them the answer.
 // Best-effort: a notice never blocks a sale.
 
 import type { OfferKind } from "./types";
@@ -14,6 +15,8 @@ export enum MarketSubject {
   NEW_ORDER = "marketNewOrder",
   ORDER_FULFILLED = "marketOrderFulfilled",
   AFTERSALE = "marketAfterSale",
+  SELLER_REQUEST = "marketSellerRequest",
+  SELLER_DECISION = "marketSellerDecision",
 }
 
 export type AfterSaleEvent = "requested" | "accepted" | "rejected" | "withdrawn" | "refunded";
@@ -42,11 +45,21 @@ export interface MarketNoticeMessage {
   amountCents?: number;
 }
 
+// SELLER_REQUEST: who asks to sell. SELLER_DECISION: the administrator's answer.
+export interface SellerNoticeMessage {
+  actorName: string;
+  approved?: boolean;
+  reason?: string;
+}
+
 export interface MarketNotice {
   subject: MarketSubject;
   receivers: string[];
-  message: MarketNoticeMessage;
+  message: MarketNoticeMessage | SellerNoticeMessage;
 }
+
+// A notice about an order, as opposed to one about who may sell.
+type OrderNotice = MarketNotice & { message: MarketNoticeMessage };
 
 export function newOrderNotice(o: {
   kind: "stock" | "build";
@@ -57,7 +70,7 @@ export function newOrderNotice(o: {
   totalEur: number;
   sellerId: string;
   offer?: OfferKind;
-}): MarketNotice {
+}): OrderNotice {
   return {
     subject: MarketSubject.NEW_ORDER,
     receivers: o.sellerId ? [o.sellerId] : [],
@@ -81,7 +94,7 @@ export function fulfilledNotice(o: {
   sellerName: string;
   buyerId: string;
   offer?: OfferKind;
-}): MarketNotice {
+}): OrderNotice {
   return {
     subject: MarketSubject.ORDER_FULFILLED,
     receivers: o.buyerId ? [o.buyerId] : [],
@@ -107,7 +120,7 @@ export function aftersaleNotice(o: {
   actorName: string;
   amountCents?: number;
   receiverId: string;
-}): MarketNotice {
+}): OrderNotice {
   return {
     subject: MarketSubject.AFTERSALE,
     receivers: o.receiverId ? [o.receiverId] : [],
@@ -124,6 +137,23 @@ export function aftersaleNotice(o: {
   };
 }
 
+export function sellerRequestNotice(o: { actorName: string; admins: string[] }): MarketNotice {
+  return { subject: MarketSubject.SELLER_REQUEST, receivers: o.admins, message: { actorName: o.actorName } };
+}
+
+export function sellerDecisionNotice(o: {
+  actorName: string;
+  personId: string;
+  approved: boolean;
+  reason?: string;
+}): MarketNotice {
+  return {
+    subject: MarketSubject.SELLER_DECISION,
+    receivers: [o.personId],
+    message: { actorName: o.actorName, approved: o.approved, ...(o.reason ? { reason: o.reason } : {}) },
+  };
+}
+
 export function toSeller(subject: MarketSubject, message: MarketNoticeMessage): boolean {
   return (
     subject === MarketSubject.NEW_ORDER ||
@@ -135,7 +165,7 @@ export function marketNoticeLink(subject: MarketSubject, message: MarketNoticeMe
   return toSeller(subject, message) ? "/market/selling" : `/market/orders/${encodeURIComponent(message.orderId)}`;
 }
 
-type Send = (message: MarketNoticeMessage, receivers: string[], subject: MarketSubject) => Promise<unknown>;
+type Send = (message: MarketNotice["message"], receivers: string[], subject: MarketSubject) => Promise<unknown>;
 
 // Returns whether the notice was handed to the inbox. Skips empty receivers and
 // the sender themselves; swallows inbox errors.

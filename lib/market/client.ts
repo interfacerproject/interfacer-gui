@@ -33,7 +33,10 @@ import {
   Receipt,
   Result,
   Scene,
+  SellerApproval,
+  SellerApprovalView,
   SellerDashboard,
+  SellerDecision,
   SellerTaxProfile,
   ServiceData,
   ShippingAddress,
@@ -707,6 +710,52 @@ export function createMarketClient(opts: MarketClientOptions = {}) {
 
   // --- VAT (#1008): the seller's registration and rate, signed by them ---
 
+  async function sellerApproval(): Promise<Result<SellerApprovalView>> {
+    try {
+      return ok(await api<SellerApprovalView>(url("market/store/seller/approval")));
+    } catch (e) {
+      return fail(e);
+    }
+  }
+
+  async function requestSellerApproval(message: string): Promise<Result<SellerApprovalView & { created: boolean }>> {
+    try {
+      const params = { message };
+      return ok(
+        await ownerSigned(url("market/store/seller/approval"), "commerce.seller.approval.request", params, params)
+      );
+    } catch (e) {
+      return fail(e);
+    }
+  }
+
+  // Administrators only: everyone who asked to sell, pending first.
+  async function sellerApprovals(): Promise<Result<SellerApproval[]>> {
+    try {
+      return ok((await api<{ approvals: SellerApproval[] }>(url("market/store/seller-approvals"))).approvals);
+    } catch (e) {
+      return fail(e);
+    }
+  }
+
+  async function decideSellerApproval(d: SellerDecision): Promise<Result<SellerApproval>> {
+    try {
+      const params = { person_id: d.person_id, revision: d.revision, decision: d.decision, reason: d.reason };
+      return ok(
+        (
+          await ownerSigned<{ approval: SellerApproval }>(
+            url("market/store/seller-approvals"),
+            "commerce.seller.approval.decide",
+            params,
+            params
+          )
+        ).approval
+      );
+    } catch (e) {
+      return fail(e);
+    }
+  }
+
   async function taxProfile(): Promise<Result<TaxProfileView>> {
     try {
       return ok(await api<TaxProfileView>(url("market/store/seller/tax-profile")));
@@ -840,6 +889,10 @@ export function createMarketClient(opts: MarketClientOptions = {}) {
     setStock,
     payouts,
     onboardPayouts,
+    sellerApproval,
+    requestSellerApproval,
+    sellerApprovals,
+    decideSellerApproval,
     taxProfile,
     saveTaxProfile,
     preparePayment,

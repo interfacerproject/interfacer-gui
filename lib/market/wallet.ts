@@ -84,6 +84,9 @@ export const SELLER_OPS = [
   // buyer or seller takes on an order. Medusa checks who may take each one.
   "commerce.payouts.onboard",
   "commerce.seller.tax_profile",
+  "commerce.seller.approval.request",
+  // Medusa accepts it from Interfacer administrators only.
+  "commerce.seller.approval.decide",
   "commerce.order.case.open",
   "commerce.order.case.withdraw",
   "commerce.order.case.respond",

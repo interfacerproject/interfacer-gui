@@ -81,6 +81,8 @@ test("market wallet signs the payments and after-sale steps a buyer or seller ta
   for (const op of [
     "commerce.payouts.onboard",
     "commerce.seller.tax_profile",
+    "commerce.seller.approval.request",
+    "commerce.seller.approval.decide",
     "commerce.order.case.open",
     "commerce.order.case.withdraw",
     "commerce.order.case.respond",

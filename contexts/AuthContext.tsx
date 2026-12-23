@@ -16,11 +16,12 @@
 
 import { clearInstanceVariablesCache, InterfacerClient, createConfig } from "@dyne/interfacer-client";
 import { setFileUploadClient } from "lib/fileUpload";
+import { restoreSession, SESSION_KEYS } from "lib/sessionRestore";
 import { registerViaSignupApi, SignupInput } from "lib/signup";
 import useStorage from "hooks/useStorage";
 import { PersonWithFileEssential } from "lib/types/extensions";
 import { useRouter } from "next/router";
-import { createContext, useEffect, useState } from "react";
+import { createContext, useEffect, useRef, useState } from "react";
 import { EmailTemplate } from "../lib/types";
 
 /* Definitions */
@@ -54,6 +55,8 @@ export interface AuthContextValue {
   user: User | null;
   authenticated: boolean;
   loading: boolean;
+  /** Signed in, but Zenflows could not be reached to confirm it yet (retrying). */
+  offline: boolean;
   isAuthenticationProcess: () => boolean;
   login: LoginFn;
   logout: LogoutFn;
@@ -99,12 +102,14 @@ function createClient() {
 }
 
 export const AuthProvider = ({ children, publicPage = false }: any) => {
-  const { getItem, setItem, clear } = useStorage();
+  const { getItem, setItem, removeItem, clear } = useStorage();
   const router = useRouter();
 
   const [authenticated, setAuthenticated] = useState<AuthContextValue["authenticated"]>(false);
   const [user, setUser] = useState<AuthContextValue["user"]>(null);
   const [loading, setLoading] = useState<AuthContextValue["loading"]>(true);
+  const [offline, setOffline] = useState<AuthContextValue["offline"]>(false);
+  const restoring = useRef<ReturnType<typeof restoreSession> | null>(null);
   const [client, setClient] = useState<InterfacerClient | null>(null);
 
   const isAuthenticationProcess = () => {
@@ -132,9 +137,20 @@ export const AuthProvider = ({ children, publicPage = false }: any) => {
       setAuthenticated(true);
       clearInstanceVariablesCache();
 
-      const fetchUser = async () => {
-        try {
-          const profile = await client.auth.login({ email });
+      const publicKey = getItem("eddsaPublicKey");
+      // The question "is this email + key somebody?" is asked unsigned, as the
+      // SDK's login does; once pages show, everything else is signed.
+      const verifier = createClient();
+
+      const session = restoreSession({
+        // verifyUser, not login: login writes to storage, also after a sign-out.
+        verify: () => verifier.auth.verifyUser(email, publicKey),
+        isCurrent: () => getItem("authEmail") === email && getItem("eddsaPrivateKey") === privateKey,
+        onRestored: profile => {
+          client.graphql.setSigningEnabled(true);
+          setItem("authId", profile.id);
+          setItem("authName", profile.name);
+          setItem("authUsername", profile.username);
           setUser({
             id: profile.id,
             ulid: profile.id,
@@ -142,7 +158,7 @@ export const AuthProvider = ({ children, publicPage = false }: any) => {
             user: profile.username,
             username: profile.username,
             name: profile.name,
-            privateKey: getItem("eddsaPrivateKey") as string,
+            privateKey,
             publicKey: client.getPublicKey() || "",
             profileUrl: `/profile/${profile.id}`,
             note: profile.note || "",
@@ -165,17 +181,53 @@ export const AuthProvider = ({ children, publicPage = false }: any) => {
               : undefined,
             isVerified: profile.isVerified,
           });
-        } catch {
-          // Session stale, clear it
-          clear();
+          setAuthenticated(true);
+          setOffline(false);
+          setLoading(false);
+        },
+        onRejected: () => {
+          SESSION_KEYS.forEach(removeItem);
+          client.graphql.setSigningEnabled(false);
           setUser(null);
           setAuthenticated(false);
-        }
-        setLoading(false);
+          setOffline(false);
+          setLoading(false);
+        },
+        onOffline: () => {
+          client.graphql.setSigningEnabled(true);
+          // Who they were at the last sign-in, until Zenflows answers.
+          const id = getItem("authId");
+          const name = getItem("authName") || "";
+          const username = getItem("authUsername") || "";
+          if (id)
+            setUser(
+              current =>
+                current ?? {
+                  id,
+                  ulid: id,
+                  email,
+                  user: username,
+                  username,
+                  name,
+                  privateKey,
+                  publicKey,
+                  profileUrl: `/profile/${id}`,
+                  note: "",
+                  images: [],
+                  isVerified: false,
+                }
+            );
+          setAuthenticated(Boolean(id));
+          setOffline(true);
+          setLoading(false);
+        },
+      });
+      restoring.current = session;
+      window.addEventListener("online", session.retryNow);
+      return () => {
+        session.stop();
+        window.removeEventListener("online", session.retryNow);
       };
-
-      fetchUser();
-      return;
     } else {
       if (!publicPage) {
         router.push("/sign_in");
@@ -187,8 +239,10 @@ export const AuthProvider = ({ children, publicPage = false }: any) => {
 
   const login: LoginFn = async ({ email }) => {
     if (authenticated || !client) return;
+    restoring.current?.stop();
 
     const profile = await client.auth.login({ email });
+    setOffline(false);
     setItem("authId", profile.id);
     setItem("authName", profile.name);
     setItem("authUsername", profile.username);
@@ -275,6 +329,8 @@ export const AuthProvider = ({ children, publicPage = false }: any) => {
   };
 
   const logout: LogoutFn = (redirect = "/sign_in") => {
+    restoring.current?.stop();
+    setOffline(false);
     if (client) client.auth.logout();
     clear();
     clearInstanceVariablesCache();
@@ -311,6 +367,7 @@ export const AuthProvider = ({ children, publicPage = false }: any) => {
         authenticated,
         user,
         loading,
+        offline,
         logout,
         login,
         isAuthenticationProcess,

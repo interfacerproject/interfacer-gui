@@ -68,5 +68,12 @@
   "{{actor}} booked {{object}} for {{amount}}": "{{actor}} booked {{object}} for {{amount}}",
   "{{actor}} booked {{object}}": "{{actor}} booked {{object}}",
   "Perform the service, then mark it delivered in Selling.": "Perform the service, then mark it delivered in Selling.",
-  "{{actor}} delivered {{object}}": "{{actor}} delivered {{object}}"
+  "{{actor}} delivered {{object}}": "{{actor}} delivered {{object}}",
+  "{{actor}} asks to sell on Interfacer": "{{actor}} asks to sell on Interfacer",
+  "They can't put anything on sale until you approve them.": "They can't put anything on sale until you approve them.",
+  "Review request": "Review request",
+  "{{actor}} approved you as a seller": "{{actor}} approved you as a seller",
+  "{{actor}} did not approve you as a seller": "{{actor}} did not approve you as a seller",
+  "Start selling": "Start selling",
+  "See details": "See details"
 }

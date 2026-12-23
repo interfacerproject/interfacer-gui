@@ -14,8 +14,9 @@ import { useAuth } from "hooks/useAuth";
 import { useInBoxContext } from "hooks/useInBox";
 import { useMarketClient } from "hooks/useMarketClient";
 import { useMarketResources } from "hooks/useMarketResources";
-import type { BuildListing, SellerDashboard, SellerOrder } from "lib/market/types";
+import type { BuildListing, SellerApprovalView, SellerDashboard, SellerOrder } from "lib/market/types";
 import { eur, listingUnits, listingsOnSale, milestoneRefusal, saleStep, sellerEarned } from "lib/market/format";
+import SellerApprovalPanel, { sellingBlocked } from "components/market/SellerApprovalPanel";
 import StockEditor from "components/market/StockEditor";
 import { fulfilledNotice, sendMarketNotice } from "lib/market/notify";
 import { MarketHero, MarketNotice, Panel, StatusChip, TypeChip, heading, mono } from "components/market/ui";
@@ -42,12 +43,14 @@ const Selling: NextPageWithLayout = () => {
   const market = useMarketClient();
   const [dash, setDash] = useState<SellerDashboard | null>(null);
   const [builds, setBuilds] = useState<BuildListing[]>([]);
+  const [approval, setApproval] = useState<SellerApprovalView | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [expanded, setExpanded] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
-    const d = await market.sellerDashboard();
+    const [d, a] = await Promise.all([market.sellerDashboard(), market.sellerApproval()]);
+    if (a.ok) setApproval(a.data);
     if (d.ok) setDash(d.data);
     else setError(d.reason);
     if (user) {
@@ -150,6 +153,17 @@ const Selling: NextPageWithLayout = () => {
                 {t("Add to your shop")}
               </a>
             </Link>
+            {approval?.is_admin ? (
+              <Link href="/market/sellers" passHref>
+                <a
+                  className="inline-flex items-center h-11 px-4 rounded-[6px] border text-white font-semibold no-underline"
+                  style={{ borderColor: "rgba(255,255,255,0.4)" }}
+                  data-testid="market-admin-sellers"
+                >
+                  {t("Approve sellers")}
+                </a>
+              </Link>
+            ) : null}
           </div>
         ) : null}
       </MarketHero>
@@ -171,6 +185,9 @@ const Selling: NextPageWithLayout = () => {
               <MarketNotice tone="error" title={t("Something went wrong")} testid="market-error">
                 {milestoneRefusal(error, t)}
               </MarketNotice>
+            ) : null}
+            {sellingBlocked(approval) ? (
+              <SellerApprovalPanel client={market} approval={approval!} onChange={setApproval} />
             ) : null}
             <dl className="m-0 grid gap-3.5" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))" }}>
               {[
@@ -367,7 +384,7 @@ const Selling: NextPageWithLayout = () => {
 
               <aside className="flex-[1_1_340px] min-w-0 flex flex-col gap-4">
                 {/* Only once connected: the panel reads the seller's account with the session token. */}
-                {dash ? <PayoutsPanel client={market} /> : null}
+                {dash && !sellingBlocked(approval) ? <PayoutsPanel client={market} /> : null}
                 {dash ? <TaxProfilePanel client={market} /> : null}
                 <Panel>
                   <div className="px-[18px] py-4 flex justify-between items-baseline border-b border-[#e3e4e6]">

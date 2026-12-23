@@ -159,6 +159,41 @@ export interface TaxProfileView {
     | null;
 }
 
+// --- approval to sell ---
+
+export type SellerApprovalStatus = "none" | "pending" | "approved" | "rejected";
+
+// Where the signed-in person stands. note: their own message while pending,
+// the administrator's reason after an answer.
+export interface SellerApprovalView {
+  required: boolean;
+  status: SellerApprovalStatus;
+  note: string | null;
+  updated_at: string | null;
+  is_admin: boolean;
+  /** Persons who answer requests: told about a new one through the inbox. */
+  admins: string[];
+}
+
+// What an administrator sees of each person who asked.
+export interface SellerApproval {
+  person_id: string;
+  person_name: string | null;
+  status: Exclude<SellerApprovalStatus, "none">;
+  revision: number;
+  note: string | null;
+  actor_person_id: string | null;
+  updated_at: string;
+}
+
+export interface SellerDecision {
+  person_id: string;
+  /** The revision the administrator saw: a newer one refuses the answer. */
+  revision: number;
+  decision: "approve" | "reject";
+  reason: string;
+}
+
 // --- after-sale (cancellations, returns, refunds) ---
 
 export type CaseKind = "cancellation" | "return";
