@@ -890,5 +890,6 @@
   "Update bookings": "Mettre à jour les réservations",
   "You can ask to cancel until the seller marks it delivered.": "Vous pouvez demander l'annulation tant que le vendeur ne l'a pas marqué comme livré.",
   "The billing address is the address above": "L'adresse de facturation est l'adresse ci-dessus",
-  "A delivered service cannot be returned. The seller can still refund you.": "Un service déjà livré ne peut pas être retourné. Le vendeur peut toujours vous rembourser."
+  "A delivered service cannot be returned. The seller can still refund you.": "Un service déjà livré ne peut pas être retourné. Le vendeur peut toujours vous rembourser.",
+  "We can't reach Interfacer right now. You are still signed in: retrying…": "Interfacer est injoignable pour le moment. Vous êtes toujours connecté(e) : nouvelle tentative en cours…"
 }

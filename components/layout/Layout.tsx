@@ -16,6 +16,7 @@
 
 import classNames from "classnames";
 import Topbar from "components/partials/topbar/Topbar";
+import { useTranslation } from "next-i18next";
 import React, { ReactNode } from "react";
 import { useAuth } from "../../hooks/useAuth";
 import Footer from "../Footer";
@@ -27,7 +28,8 @@ type layoutProps = {
 
 const Layout: React.FunctionComponent<layoutProps> = (layoutProps: layoutProps) => {
   const { bottomPadding = "lg" } = layoutProps;
-  const { authenticated, loading } = useAuth();
+  const { authenticated, loading, offline } = useAuth();
+  const { t } = useTranslation("common");
 
   const calcBottomPadding = classNames({
     "pb-0": bottomPadding === "none",
@@ -41,6 +43,11 @@ const Layout: React.FunctionComponent<layoutProps> = (layoutProps: layoutProps) 
   return (
     <div className="flex flex-col min-h-screen">
       <Topbar />
+      {offline && (
+        <p role="status" className="m-0 px-4 py-2 text-center text-sm bg-yellow-100 text-yellow-900">
+          {t("We can't reach Interfacer right now. You are still signed in: retrying…")}
+        </p>
+      )}
       <div className={`max-w-full flex-grow ${calcBottomPadding}`}>{layoutProps?.children}</div>
       <Footer />
     </div>

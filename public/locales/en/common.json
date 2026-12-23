@@ -421,5 +421,6 @@
   "The billing address is the address above": "The billing address is the address above",
   "A delivered service cannot be returned. The seller can still refund you.": "A delivered service cannot be returned. The seller can still refund you.",
   "Services and builds are charged when they are ordered, and refunded if the order is cancelled.": "Services and builds are charged when they are ordered, and refunded if the order is cancelled.",
-  "Paid to the seller when you book, and refunded if the booking is cancelled. Recorded on Interfacer once the service is delivered.": "Paid to the seller when you book, and refunded if the booking is cancelled. Recorded on Interfacer once the service is delivered."
+  "Paid to the seller when you book, and refunded if the booking is cancelled. Recorded on Interfacer once the service is delivered.": "Paid to the seller when you book, and refunded if the booking is cancelled. Recorded on Interfacer once the service is delivered.",
+  "We can't reach Interfacer right now. You are still signed in: retrying…": "We can't reach Interfacer right now. You are still signed in: retrying…"
 }
